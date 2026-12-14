@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { NOW, seededRepository, type FakeRepository } from '../../../testing/fake-repository';
 import { KalState } from '../../core/kal-state';
 import { KalRepository } from '../../core/repository';
-import { EMPTY_TIP_STATE } from '../../domain';
 import { CheckInService } from '../checkin/checkin.service';
 import { Today } from './today';
 
@@ -29,14 +28,21 @@ describe('Today', () => {
     expect(el.querySelector('.big')!.classList).not.toContain('good');
   });
 
+  it('shows the week steps average from the days with steps entered', async () => {
+    // NOW is Sunday 09-27, the first day of the week, with 15,200 Garmin steps.
+    const el = await render();
+    expect(el.querySelector('.steps-avg')?.textContent).toContain('15,200');
+    expect(el.querySelector('.steps-avg')?.textContent).toContain('יום אחד');
+  });
+
+  it('hides the steps average while no steps were entered this week', async () => {
+    const el = await render(NOW, (repo) => (repo.days = []));
+    expect(el.querySelector('.steps-avg')).toBeNull();
+  });
+
   it('opens the check-in automatically after 22:00', async () => {
     await render(new Date('2026-09-27T19:30:00Z'));
     expect(TestBed.inject(CheckInService).open()).toBe(true);
-  });
-
-  it('waits with the check-in while the daily tip is still open', async () => {
-    await render(new Date('2026-09-27T19:30:00Z'), (repo) => (repo.tipState = EMPTY_TIP_STATE));
-    expect(TestBed.inject(CheckInService).open()).toBe(false);
   });
 
   it('does not open the check-in before 22:00', async () => {

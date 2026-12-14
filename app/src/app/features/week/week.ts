@@ -134,14 +134,22 @@ const MISSING_LABEL: Record<MissingInput, string> = { steps: 'צעדים', weigh
 
         <ul class="rows">
           @for (r of v.rows; track r.date) {
-            <li class="row" [class.imputed]="r.imputed" [class.gap]="r.missing.length > 0">
-              <span class="day">{{ r.label }}</span>
-              <span class="mid">
-                @for (t of r.types; track $index) { <span class="tag">{{ t }}</span> }
-                @if (r.imputed) { <span class="flag food">לא הוזן אוכל · נחשב <span class="num">{{ fmt(missingKcal()) }}</span></span> }
-                @if (r.missing.length > 0) { <span class="flag input">חסר: {{ missingText(r.missing) }}</span> }
-              </span>
-              <span class="num">{{ r.net > 0 ? '+' : '' }}{{ fmt(r.net) }}</span>
+            <li [class.imputed]="r.imputed" [class.gap]="r.missing.length > 0">
+              <div class="row">
+                <span class="day">{{ r.label }}</span>
+                <span class="mid">
+                  @for (w of r.workouts; track $index) { <span class="tag">{{ w.type }} <span class="num">{{ fmt(w.kcal) }}</span></span> }
+                  @if (r.imputed) { <span class="flag food">לא הוזן אוכל · נחשב <span class="num">{{ fmt(missingKcal()) }}</span></span> }
+                  @if (r.missing.length > 0) { <span class="flag input">חסר: {{ missingText(r.missing) }}</span> }
+                </span>
+                <span class="num net">{{ r.net > 0 ? '+' : '' }}{{ fmt(r.net) }}</span>
+              </div>
+              <div class="facts">
+                <span>נכנס <span class="num">{{ fmt(r.inKcal) }}</span></span>
+                <span>יצא <span class="num">{{ fmt(r.outKcal) }}</span></span>
+                <span>צעדים <span class="num">{{ fmt(r.steps) }}</span></span>
+                <span>משקל <span class="num">{{ fmt(r.kg, 1) }}</span></span>
+              </div>
             </li>
           }
         </ul>
@@ -219,11 +227,14 @@ const MISSING_LABEL: Record<MissingInput, string> = { steps: 'צעדים', weigh
     .steps text { font-size: 10px; fill: var(--fg-muted); text-anchor: middle; font-variant-numeric: tabular-nums; }
     .steps text.now { fill: var(--fg); font-weight: 700; }
     .rows { list-style: none; margin: 0; padding: 0; }
-    .rows li { padding-block: 6px; padding-inline-start: 8px; border-block-end: 1px solid var(--border); border-inline-start: 3px solid transparent; font-size: 13px; }
+    .rows li { padding-block: 8px; padding-inline-start: 8px; border-block-end: 1px solid var(--border); border-inline-start: 3px solid transparent; font-size: 13px; }
     /* Red: no food logged. Orange: steps or a weigh-in missing. Always with text, never color alone. */
     .rows li.gap { border-inline-start-color: var(--missing); }
     .rows li.imputed { color: var(--danger); border-inline-start-color: var(--danger); }
-    .day { flex: none; }
+    .day { flex: none; font-weight: 500; }
+    .net { flex: none; }
+    .facts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; font-size: 12px; color: var(--fg-muted); }
+    .rows li.imputed .facts { color: inherit; }
     .mid { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; }
     .flag { font-size: 12px; border-radius: 999px; padding: 0 8px; }
     .flag.food { color: var(--danger-fg); background: var(--danger-bg); }

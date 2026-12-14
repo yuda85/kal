@@ -6,14 +6,12 @@ import { KalState } from '../../core/kal-state';
 import { KalRepository } from '../../core/repository';
 import { Toast } from '../../core/toast';
 import { dueCelebrations, earnedCelebrations, type Celebration } from '../../domain';
-import { DailyTipService } from '../tips/daily-tip.service';
 
 @Injectable({ providedIn: 'root' })
 export class CelebrationService {
   private readonly state = inject(KalState);
   private readonly repo = inject(KalRepository);
   private readonly toast = inject(Toast);
-  private readonly dailyTip = inject(DailyTipService);
   private readonly router = inject(Router);
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -31,11 +29,11 @@ export class CelebrationService {
     return earnedCelebrations(a, goal.id, this.state.today());
   });
 
-  /** §19: shown after the daily tip, never on the confirm screen. */
+  /** §19: never on the confirm screen. */
   readonly due = computed<Celebration[]>(() => {
     const earned = this.earned();
     const doc = this.state.celebrationState();
-    if (!earned || !doc || this.dailyTip.pick() || this.url().startsWith('/confirm')) return [];
+    if (!earned || !doc || this.url().startsWith('/confirm')) return [];
     return dueCelebrations(earned, doc.seen);
   });
 

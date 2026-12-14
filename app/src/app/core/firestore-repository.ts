@@ -72,16 +72,12 @@ export class FirestoreKalRepository extends KalRepository {
     return deleteDoc(doc(this.col(uid, 'entries'), id));
   }
 
-  deleteRecipe(uid: string, id: string): Promise<void> {
-    return deleteDoc(doc(this.col(uid, 'recipes'), id));
-  }
-
   private tipsDoc(uid: string) {
     return doc(this.db, 'users', uid, 'meta', 'tips');
   }
 
   watchTipState(uid: string, cb: (state: TipState) => void): Unsubscribe {
-    return onSnapshot(this.tipsDoc(uid), (s) => cb(s.exists() ? { ...EMPTY_TIP_STATE, ...(s.data() as Partial<TipState>) } : EMPTY_TIP_STATE));
+    return onSnapshot(this.tipsDoc(uid), (s) => cb(s.exists() ? { starred: (s.data() as Partial<TipState>).starred ?? [] } : EMPTY_TIP_STATE));
   }
 
   saveTipState(uid: string, state: TipState): Promise<void> {

@@ -51,9 +51,25 @@ describe('week rows', () => {
       goal: testGoal,
       weighIns: [{ date: '2026-09-27', kg: 85 }],
     });
-    expect(v.rows[0]).toMatchObject({ date: '2026-09-27', types: ['Push'], imputed: false });
+    expect(v.rows[0]).toMatchObject({ date: '2026-09-27', workouts: [{ type: 'Push', kcal: 350 }], imputed: false });
     expect(v.rows[1]).toMatchObject({ date: '2026-09-28', imputed: true });
     expect(v.rows[1].net).toBeGreaterThan(0);
+  });
+
+  it('summarizes each day: in, out, entered steps and the real weigh-in', () => {
+    const v = weekView({
+      date: '2026-09-30',
+      today: '2026-09-30',
+      entries: [makeEntry({ date: '2026-09-27', kcal: 1800 })],
+      days: [{ date: '2026-09-27', manual: { steps: 9721 } }],
+      profile: testProfile,
+      goal: testGoal,
+      weighIns: [{ date: '2026-09-27', kg: 85.4 }],
+    });
+    expect(v.rows[0]).toMatchObject({ inKcal: 1800, steps: 9721, kg: 85.4 });
+    expect(v.rows[0].outKcal).toBeGreaterThan(0);
+    // 09-28: no steps entered (default is not data) and a carried weight is not a weigh-in
+    expect(v.rows[1]).toMatchObject({ steps: null, kg: null });
   });
 });
 

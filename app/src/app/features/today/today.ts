@@ -1,14 +1,13 @@
 import { Component, computed, effect, inject } from '@angular/core';
 import { LucideFlame, LucideMoon, LucidePlus, LucideScale } from '@lucide/angular';
 import { KalState } from '../../core/kal-state';
-import { settingsOf } from '../../domain';
+import { settingsOf, weekStepsAverage } from '../../domain';
 import { BulletBar } from '../../shared/bullet-bar';
 import { fmt, warningText } from '../../shared/format';
 import { realityLine } from '../../shared/reality-line';
 import { CelebrationService } from '../celebrations/celebration.service';
 import { shouldPromptCheckIn } from '../checkin/checkin.logic';
 import { CheckInService } from '../checkin/checkin.service';
-import { DailyTipService } from '../tips/daily-tip.service';
 import { QuickAddService } from './quick-add.service';
 import { TargetCard } from './target-card';
 import { staleSyncHours, streakChip, targetBreakdown } from './today.logic';
@@ -63,6 +62,9 @@ import { staleSyncHours, streakChip, targetBreakdown } from './today.logic';
       @if (breakdown(); as b) {
         <app-target-card [breakdown]="b" />
       }
+      @if (stepsAverage(); as a) {
+        <p class="muted small steps-avg">ממוצע צעדים השבוע <span class="num">{{ fmt(a.avg) }}</span> · @if (a.days === 1) { יום אחד } @else { <span class="num">{{ a.days }}</span> ימים }</p>
+      }
 
       <ul class="entries">
         @for (e of s.entries; track e.id) {
@@ -96,6 +98,7 @@ import { staleSyncHours, streakChip, targetBreakdown } from './today.logic';
     .chip.streak.pending { border-style: dashed; color: var(--fg-muted); }
     .chip.streak.pending svg { color: var(--fg-muted); }
     .reality { margin-block: 8px 0; }
+    .steps-avg { margin: 8px 0 0; text-align: center; }
     .entries { list-style: none; margin: 12px 0 0; padding: 0; border-block-start: 1px solid var(--border); }
     .entry { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; width: 100%; border: none;
       border-block-end: 1px solid var(--border); border-radius: 0; background: none; text-align: start; }
@@ -111,7 +114,6 @@ export class Today {
   protected readonly summary = this.state.todaySummary;
   protected readonly staleHours = computed(() => staleSyncHours(this.state.profile()?.garminLastSyncAt, this.state.now()));
   protected readonly checkin = inject(CheckInService);
-  private readonly dailyTip = inject(DailyTipService);
   private readonly celebrate = inject(CelebrationService);
   protected readonly weighIn = this.state.todayWeighIn;
   protected readonly streak = computed(() => {
@@ -119,6 +121,8 @@ export class Today {
     return a ? streakChip(a.logging) : null;
   });
   protected readonly reality = computed(() => realityLine(this.state.reality()));
+  /** §20: Sunday to today, days with steps entered. */
+  protected readonly stepsAverage = computed(() => weekStepsAverage(this.state.days(), this.state.today()));
   protected readonly breakdown = computed(() => {
     const s = this.summary();
     const profile = this.state.profile();
@@ -133,7 +137,7 @@ export class Today {
       if (this.checkin.open()) {
         // A sheet that opened by itself goes away once the day turns out to be checked in (e.g. on another device).
         if (this.checkin.auto() && day?.checkedInAt) this.checkin.close();
-      } else if (!this.dailyTip.pick() && this.celebrate.due().length === 0 && shouldPromptCheckIn(this.state.now(), day, this.checkin.dismissedFor() === today)) {
+      } else if (this.celebrate.due().length === 0 && shouldPromptCheckIn(this.state.now(), day, this.checkin.dismissedFor() === today)) {
         this.checkin.show(true);
       }
     });

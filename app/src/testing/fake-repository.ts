@@ -14,7 +14,6 @@ export class FakeRepository extends KalRepository {
   applied: { uid: string; writes: PlannedWrites }[] = [];
   savedEntries: Entry[] = [];
   deletedEntries: string[] = [];
-  deletedRecipes: string[] = [];
   setups: SetupWrite[] = [];
   tipState: TipState = EMPTY_TIP_STATE;
   savedTipStates: TipState[] = [];
@@ -69,10 +68,6 @@ export class FakeRepository extends KalRepository {
     this.deletedEntries.push(id);
     return this.result();
   }
-  deleteRecipe(_uid: string, id: string): Promise<void> {
-    this.deletedRecipes.push(id);
-    return this.result();
-  }
   saveSetup(_uid: string, setup: SetupWrite): Promise<void> {
     this.setups.push(setup);
     return this.result();
@@ -111,8 +106,6 @@ export function seededRepository(): FakeRepository {
   repo.weighIns = [{ date: '2026-09-27', kg: 85 }];
   repo.days = [{ date: '2026-09-27', garmin: { steps: 15200, workouts: [{ type: 'running', durationMin: 45, kcal: 520, steps: 6000 }] } }];
   repo.entries = [{ id: 'seed0001', date: '2026-09-27', time: '08:10', name: 'יוגורט', kcal: 320, protein: 20, carbs: 40, fat: 8, source: 'link' }];
-  // Today's tip already closed, so the daily-tip dialog stays out of unrelated tests.
-  repo.tipState = { ...EMPTY_TIP_STATE, lastDate: '2026-09-27' };
   repo.recipes = [{ id: 'fish-balls', name: 'קציצות דגים', aliases: ['קציצות'], ingredients: FISH_BALLS, yield: { units: 20, unitName: 'קציצה' } }];
   return repo;
 }

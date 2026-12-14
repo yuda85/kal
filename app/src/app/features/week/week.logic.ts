@@ -20,7 +20,13 @@ export type MissingInput = 'steps' | 'weight';
 export interface WeekRow {
   date: string;
   label: string;
-  types: string[];
+  workouts: { type: string; kcal: number }[];
+  inKcal: number;
+  outKcal: number;
+  /** Entered steps; null when the day only has the default. */
+  steps: number | null;
+  /** That day's real weigh-in. */
+  kg: number | null;
   net: number;
   imputed: boolean;
   /** What a finished day still lacks (steps, a real weigh-in), so the owner can send it later. */
@@ -67,14 +73,18 @@ export interface WeekView {
   imputedIdx: number[];
 }
 
-function rowOf(d: DaySummary, finished: boolean): WeekRow {
+function rowOf(d: DaySummary, finished: boolean, kg: number | null): WeekRow {
   const missing: MissingInput[] = [];
   if (finished && d.expenditure.stepsSource === 'default') missing.push('steps');
   if (finished && !d.weighedIn) missing.push('weight');
   return {
     date: d.date,
     label: `${dayLetter(d.date)} ${shortDate(d.date)}`,
-    types: d.expenditure.workouts.map((w) => w.type),
+    workouts: d.expenditure.workouts.map((w) => ({ type: w.type, kcal: w.kcal })),
+    inKcal: d.countedKcal,
+    outKcal: d.expenditure.out,
+    steps: d.expenditure.stepsSource === 'default' ? null : d.expenditure.steps,
+    kg,
     net: d.countedKcal - d.expenditure.out,
     imputed: d.imputed,
     missing,
@@ -114,10 +124,11 @@ export function weekView(input: WeekInput): WeekView {
   const summary = summarizeWeek(input);
   const dates = dateRange(summary.start, summary.end);
   const byDate = new Map(summary.days.map((d) => [d.date, d]));
+  const kgByDate = new Map(input.weighIns.map((w) => [w.date, w.kg]));
   return {
     summary,
     steps: stepsChart(summary, input.today, input.goal.startDate),
-    rows: summary.days.map((d) => rowOf(d, d.date < input.today && d.date >= input.goal.startDate)),
+    rows: summary.days.map((d) => rowOf(d, d.date < input.today && d.date >= input.goal.startDate, kgByDate.get(d.date) ?? null)),
     labels: dates.map((d) => `${dayLetter(d)} ${shortDate(d)}`),
     inKcal: dates.map((d) => byDate.get(d)?.countedKcal ?? null),
     outKcal: dates.map((d) => byDate.get(d)?.expenditure.out ?? null),

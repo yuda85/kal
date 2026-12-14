@@ -5,7 +5,7 @@ import { KalRepository, type SavedVideo } from '../../core/repository';
 import { Toast } from '../../core/toast';
 import { localDate, TOPIC_LABEL, videoPlatform } from '../../domain';
 import { shortDate } from '../../shared/format';
-import { DailyTipService } from './daily-tip.service';
+import { TipsService } from './tips.service';
 import { TipCard } from './tip-card';
 import { FILTERS, tipSections, type TipFilter } from './tips.logic';
 
@@ -26,7 +26,7 @@ import { FILTERS, tipSections, type TipFilter } from './tips.logic';
         <h2>{{ s.title }}</h2>
         <div class="list">
           @for (t of s.tips; track t.id) {
-            <app-tip-card [tip]="t" [starred]="starred().includes(t.id)" [showTopic]="s.key === 'starred'" (toggle)="daily.toggleStar(t.id)" />
+            <app-tip-card [tip]="t" [starred]="starred().includes(t.id)" [showTopic]="s.key === 'starred'" (toggle)="tips.toggleStar(t.id)" />
           }
           @for (v of s.videos; track v.id) {
             <article class="card video">
@@ -82,12 +82,12 @@ export class Tips {
   private readonly state = inject(KalState);
   private readonly repo = inject(KalRepository);
   private readonly toast = inject(Toast);
-  protected readonly daily = inject(DailyTipService);
+  protected readonly tips = inject(TipsService);
   protected readonly filters = FILTERS;
   protected readonly topicLabel = TOPIC_LABEL;
   protected readonly platform = videoPlatform;
   protected readonly filter = signal<TipFilter>('all');
-  protected readonly starred = this.daily.starred;
+  protected readonly starred = this.tips.starred;
   protected readonly videoCount = computed(() => this.state.videos().length);
   protected readonly sections = computed(() => tipSections(this.filter(), this.starred(), this.state.videos()));
 

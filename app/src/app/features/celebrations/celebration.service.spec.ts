@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { NOW, seededRepository, type FakeRepository } from '../../../testing/fake-repository';
 import { KalState } from '../../core/kal-state';
 import { KalRepository } from '../../core/repository';
-import { EMPTY_TIP_STATE } from '../../domain';
 import { CelebrationService } from './celebration.service';
 
 // Seeded: goal 90 → 80, weigh-in 85 on 09-27 → weight milestones 2 and 4 earned.
@@ -38,14 +37,6 @@ describe('CelebrationService', () => {
     expect(service.due().map((c) => c.key)).toEqual(['weight-g1-4']);
     service.close();
     expect(repo.savedCelebrations.at(-1)!.seen).toEqual(['weight-g1-2', 'weight-g1-4']);
-    expect(service.due()).toEqual([]);
-  });
-
-  it('waits while the daily tip is open', async () => {
-    const { service } = await setup((r) => {
-      r.celebrations = { seen: [] };
-      r.tipState = EMPTY_TIP_STATE;
-    });
     expect(service.due()).toEqual([]);
   });
 

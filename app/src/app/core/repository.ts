@@ -30,7 +30,6 @@ export abstract class KalRepository {
   abstract applyWrites(uid: string, writes: PlannedWrites, days: Day[]): Promise<void>;
   abstract saveEntry(uid: string, entry: Entry): Promise<void>;
   abstract deleteEntry(uid: string, id: string): Promise<void>;
-  abstract deleteRecipe(uid: string, id: string): Promise<void>;
   abstract saveSetup(uid: string, setup: SetupWrite): Promise<void>;
   /** A missing document arrives as `EMPTY_TIP_STATE`. */
   abstract watchTipState(uid: string, cb: (state: TipState) => void): Unsubscribe;
