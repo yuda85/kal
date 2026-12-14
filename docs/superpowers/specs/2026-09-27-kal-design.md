@@ -610,3 +610,13 @@ Owner request of 2026-09-30: more engagement through gamification. Principle: re
 ### Delivery
 
 In four pushes to `main`, each working on its own: (1) the domain and `read.ts achievements`; (2) the streak chip and the full week card; (3) the step records and weight milestones; (4) the celebrations.
+
+## 20. Day summaries, week steps average on Today, fewer tabs (added 2026-12-14)
+
+Owner requests of 2026-12-14, after using the app. This section overrides §11, §15, §17 and §19 where they conflict.
+
+- **Day summary in the week rows.** Each day of the week view shows, under its label and flags: נכנס (counted kcal), יצא (out), צעדים (entered steps, "—" when none were entered), each workout as "type kcal", and משקל (that day's real weigh-in, "—" without one). The net stays at the end of the row. Until now a past day's food and numbers were only visible through Claude.
+- **Week steps average on Today.** Under the target card: "ממוצע צעדים השבוע X · N ימים" ("יום אחד" for one), the mean of the days from Sunday to today, today included, that have steps entered (`enteredSteps`). Monday with both days entered averages two days, Tuesday three, and so on. Default steps never count; with no entered day the line is hidden. The week screen's steps card (§18) keeps its own rule (finished days only).
+- **Recipes tab removed.** The page and its route go; recipes stay in the data and in Claude's links (`recipe` op, `recipeId` on add), so meal-prep logging through the chat still works. Bottom navigation: היום · שבוע · משקל · טיפים.
+- **Daily tip removed.** No dialog on the first open of the day, no rotation or reasons. Celebrations (§19) and the evening check-in no longer wait for it. `meta/tips` keeps only `starred` (old fields are ignored). The tips tab, stars and videos stay.
+- Saving from a link was checked against the database on 2026-12-14: every item the owner sent on 2026-12-13 was stored. What was missing was a place to see a past day, which the day summary adds.
