@@ -146,6 +146,10 @@ export interface RangeSummary {
   avgInKcal: number | null;
   avgOutKcal: number | null;
   avgDeficitKcal: number | null;
+  /** §21: sum of (out − counted) over the finished days; null without one. */
+  totalDeficitKcal: number | null;
+  /** §21: the weight change that total deficit predicts (−total / 7700). */
+  expectedChangeKg: number | null;
   avgProtein: number | null;
   /** Mean steps of the finished days with entered steps (default steps and today never count). */
   avgSteps: number | null;
@@ -179,6 +183,8 @@ function summarizeRange(start: string, end: string, input: RangeInput): RangeSum
   // Mean of real weigh-ins vs the previous range of the same length (§16); the trend stays for status and ETA.
   const weightChangeKg = weightChange(input.weighIns, start, end, input.today);
   const length = daysBetween(start, end) + 1;
+  const deficits = finished.map((d) => d.expenditure.out - d.countedKcal);
+  const totalDeficitKcal = deficits.length === 0 ? null : deficits.reduce((a, b) => a + b, 0);
   return {
     start,
     end,
@@ -187,7 +193,9 @@ function summarizeRange(start: string, end: string, input: RangeInput): RangeSum
     imputedDays: finished.length - logged.length,
     avgInKcal: average(finished.map((d) => d.countedKcal)),
     avgOutKcal: average(finished.map((d) => d.expenditure.out)),
-    avgDeficitKcal: average(finished.map((d) => d.expenditure.out - d.countedKcal)),
+    avgDeficitKcal: average(deficits),
+    totalDeficitKcal,
+    expectedChangeKg: totalDeficitKcal === null ? null : -totalDeficitKcal / KCAL_PER_KG,
     avgProtein: average(logged.map((d) => d.intake.protein)),
     avgSteps: average(stepped.map((d) => d.expenditure.steps)),
     stepsDays: stepped.length,

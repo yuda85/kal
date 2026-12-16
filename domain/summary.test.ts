@@ -149,6 +149,17 @@ describe('summarizeWeek', () => {
     expect(w.avgDeficitKcal).toBeCloseTo(w.avgOutKcal! - w.avgInKcal!, 6);
   });
 
+  it('sums the deficit of the finished days and the weight change it predicts', () => {
+    expect(w.totalDeficitKcal).toBeCloseTo(w.avgDeficitKcal! * 3, 6);
+    expect(w.expectedChangeKg).toBeCloseTo(-w.totalDeficitKcal! / 7700, 10);
+  });
+
+  it('has no total deficit before a day has finished', () => {
+    const first = summarizeWeek({ date: '2026-09-27', today: '2026-09-27', entries: [], days: [], profile: testProfile, goal: testGoal, weighIns: [] });
+    expect(first.totalDeficitKcal).toBeNull();
+    expect(first.expectedChangeKg).toBeNull();
+  });
+
   it('compares the weekly change with the plan prorated to the elapsed days', () => {
     // mean (85 + 84.5) / 2 = 84.75 vs last week's 85.2
     expect(w.weightChangeKg).toBeCloseTo(-0.45, 10);
