@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { LucideFlag } from '@lucide/angular';
+import { LucideChevronLeft, LucideChevronRight, LucideFlag } from '@lucide/angular';
 import { KalState } from '../../core/kal-state';
-import { dateRange } from '../../domain';
+import { addDays, dateRange, ENTRY_WINDOW_DAYS, summarizeWeek } from '../../domain';
 import { dayLetter, fmt, shortDate, signedKg } from '../../shared/format';
 import { realityLine } from '../../shared/reality-line';
 import { QuickAddService } from '../today/quick-add.service';
@@ -9,20 +9,30 @@ import { CHART_H, CHART_W, weekTitle, weightView } from './weight.logic';
 
 @Component({
   selector: 'app-weight',
-  imports: [LucideFlag],
+  imports: [LucideChevronLeft, LucideChevronRight, LucideFlag],
   template: `
     @if (view(); as v) {
+      <header class="row nav">
+        <button type="button" aria-label="שבוע קודם" [disabled]="!v.canGoBack" (click)="week.set(v.previous!.start)"><svg lucideChevronRight [size]="18"></svg></button>
+        <h2>{{ weekTitle(v.week.start, v.thisWeek.start) }}@if (v.week.start !== v.thisWeek.start) { <span class="num small muted">{{ shortDate(v.week.start) }}–{{ shortDate(weekEnd(v.week.start)) }}</span> }</h2>
+        <button type="button" aria-label="שבוע הבא" [disabled]="!v.canGoForward" (click)="shiftWeek(7)"><svg lucideChevronLeft [size]="18"></svg></button>
+      </header>
+
       <section class="hero">
-        @if (v.thisWeek.meanKg; as mean) {
-          @if (v.thisWeek.changeKg !== null) {
-            <div class="big"><span class="num" dir="ltr" [class.down]="v.thisWeek.changeKg < 0">{{ signedKg(v.thisWeek.changeKg) }}</span> <small>ק״ג השבוע</small></div>
+        @if (v.week.meanKg; as mean) {
+          <div class="big"><span class="num">{{ fmt(mean, 1) }}</span> <small>ק״ג ממוצע</small></div>
+          @if (v.week.changeKg !== null) {
+            <div class="small">
+              <span class="num" dir="ltr" [class.down]="v.week.changeKg < 0">{{ signedKg(v.week.changeKg) }}</span> ק״ג משבוע שעבר@if (v.previous?.meanKg; as last) { <span class="muted">(<span class="num">{{ fmt(last, 1) }}</span>)</span> }
+            </div>
           }
-          <div class="muted small">ממוצע השבוע <span class="num">{{ fmt(mean, 1) }}</span>@if (v.lastWeek?.meanKg; as last) { · שבוע שעבר <span class="num">{{ fmt(last, 1) }}</span> }</div>
         } @else {
-          <div class="title">עוד לא נשקלת השבוע</div>
-          @if (v.lastWeek?.changeKg; as change) {
-            <div class="muted small">שבוע שעבר <span class="num" dir="ltr">{{ signedKg(change) }}</span> ק״ג</div>
-          }
+          <div class="title">{{ v.week.start === v.thisWeek.start ? 'עוד לא נשקלת השבוע' : 'לא נשקלת בשבוע הזה' }}</div>
+        }
+        @if (deficit(); as d) {
+          <div class="deficit small muted">
+            גירעון מצטבר <span class="num">{{ fmt(d.totalDeficitKcal) }}</span> קל׳ · צפוי <span class="num" dir="ltr">{{ signedKg(d.expectedChangeKg!) }}</span> ק״ג@if (v.week.changeKg !== null) { · בפועל <span class="num" dir="ltr">{{ signedKg(v.week.changeKg) }}</span> }
+          </div>
         }
       </section>
 
@@ -49,56 +59,41 @@ import { CHART_H, CHART_W, weekTitle, weightView } from './weight.logic';
         {{ reality().text }}@if (v.eta && reality().tone !== 'neutral') { · צפי <span class="num">{{ shortDate(v.eta) }}</span> }
       </p>
 
-      @if (v.chart.points.length > 0 || v.selectedWeek) {
+      @if (v.chart.points.length > 0) {
         <section class="card">
-          @if (v.selectedWeek; as s) {
-            <div class="row zoom">
-              <div>
-                <h3 class="small">{{ weekTitle(s, v.thisWeek.start) }}</h3>
-                @if (v.chart.mean; as m) {
-                  <div class="legend small muted"><i></i>ממוצע <span class="num">{{ fmt(m.kg, 1) }}</span></div>
-                }
-              </div>
-              <button type="button" class="back small" (click)="week.set(null)">כל השבועות</button>
-            </div>
-          } @else {
-            <h3 class="small">ממוצע לשבוע</h3>
-          }
-          <svg [attr.viewBox]="'0 0 ' + W + ' ' + H" role="group" [attr.aria-label]="chartLabel()">
-            <g aria-hidden="true">
-              @for (t of v.chart.ticks; track $index) {
-                <line class="grid" x1="30" [attr.x2]="W" [attr.y1]="t.y" [attr.y2]="t.y" />
-                <text class="tick" x="0" [attr.y]="t.y + 3">{{ fmt(t.kg, 1) }}</text>
+          <h3 class="small">שבועיים לפי יום</h3>
+          <div class="legend small muted">
+            @for (m of v.chart.means; track $index) {
+              <span [class.before]="m.before"><i></i>{{ m.before ? 'שבוע קודם' : weekTitle(v.week.start, v.thisWeek.start) }} <span class="num">{{ fmt(m.kg, 1) }}</span></span>
+            }
+          </div>
+          <svg [attr.viewBox]="'0 0 ' + W + ' ' + H" role="img" [attr.aria-label]="chartLabel()">
+            @for (t of v.chart.ticks; track $index) {
+              <line class="grid" x1="30" [attr.x2]="W" [attr.y1]="t.y" [attr.y2]="t.y" />
+              <text class="tick" x="0" [attr.y]="t.y + 3">{{ fmt(t.kg, 1) }}</text>
+            }
+            <line class="divider" [attr.x1]="v.chart.divider" [attr.x2]="v.chart.divider" y1="14" [attr.y2]="H - 22" />
+            @for (m of v.chart.means; track $index) {
+              <line class="mean" [class.before]="m.before" [attr.x1]="m.x1" [attr.x2]="m.x2" [attr.y1]="m.y" [attr.y2]="m.y" />
+            }
+            @for (l of v.chart.lines; track $index) {
+              <polyline class="line" [attr.points]="l" />
+            }
+            @for (p of v.chart.points; track p.key) {
+              <circle [class.now]="p.current" [class.before]="p.before" [attr.cx]="p.x" [attr.cy]="p.y" [attr.r]="p.current ? 5 : 3.5" />
+              @if (p.note !== null) {
+                <text class="change" [class.now]="p.current" [attr.x]="p.x" [attr.y]="p.y - 9">{{ p.note }}</text>
               }
-              @if (v.chart.mean; as m) {
-                <line class="mean" x1="30" [attr.x2]="W" [attr.y1]="m.y" [attr.y2]="m.y" />
-              }
-              @for (l of v.chart.lines; track $index) {
-                <polyline class="line" [attr.points]="l" />
-              }
-              @for (p of v.chart.points; track p.key) {
-                <circle [class.now]="p.current" [attr.cx]="p.x" [attr.cy]="p.y" [attr.r]="p.current ? 6 : 4" />
-                @if (p.note !== null) {
-                  <text class="change" [class.now]="p.current" [attr.x]="p.x" [attr.y]="p.y - 11">{{ p.note }}</text>
-                }
-              }
-              @for (l of v.chart.labels; track $index) {
-                <text class="label" [class.now]="l.current" [attr.x]="l.x" [attr.y]="H - 8">{{ l.text }}</text>
-              }
-            </g>
-            @if (!v.selectedWeek) {
-              @for (p of v.chart.points; track p.key) {
-                <rect class="hit" role="button" tabindex="0" [attr.x]="p.x - v.chart.slot / 2" y="0" [attr.width]="v.chart.slot" [attr.height]="H"
-                  [attr.aria-label]="weekTitle(p.key, v.thisWeek.start) + ' · ממוצע ' + fmt(p.kg, 1) + ' · הצגת ימים'"
-                  (click)="week.set(p.key)" (keydown.enter)="week.set(p.key)" (keydown.space)="$event.preventDefault(); week.set(p.key)" />
-              }
+            }
+            @for (l of v.chart.labels; track $index) {
+              <text class="label" [class.now]="l.current" [class.before]="l.before" [attr.x]="l.x" [attr.y]="H - 8">{{ l.text }}</text>
             }
           </svg>
         </section>
       }
 
       <section class="days">
-        <h3 class="small muted">{{ v.selectedWeek && v.selectedWeek !== v.thisWeek.start ? 'השקילות ב' + weekTitle(v.selectedWeek, v.thisWeek.start) : 'השקילות השבוע' }}</h3>
+        <h3 class="small muted">{{ v.week.start !== v.thisWeek.start ? 'השקילות ב' + weekTitle(v.week.start, v.thisWeek.start) : 'השקילות השבוע' }}</h3>
         @for (d of v.days; track d.date) {
           <div class="row day" [class.missing]="d.kg === null">
             <span>{{ dayLetter(d.date) }} <span class="num">{{ shortDate(d.date) }}</span>{{ d.date === today() ? ' · היום' : '' }}</span>
@@ -130,7 +125,10 @@ import { CHART_H, CHART_W, weekTitle, weightView } from './weight.logic';
     }
   `,
   styles: `
-    .hero { margin-block: 12px 4px; }
+    .nav { margin-block: 8px; }
+    .nav h2 { display: flex; align-items: baseline; gap: 8px; }
+    .hero { margin-block: 4px; }
+    .deficit { margin-top: 4px; }
     .big { font-size: 34px; font-weight: 500; line-height: 1.2; }
     .big small { font-size: 15px; font-weight: 400; color: var(--fg-muted); }
     .down { color: var(--out); }
@@ -150,17 +148,19 @@ import { CHART_H, CHART_W, weekTitle, weightView } from './weight.logic';
     .card svg { display: block; width: 100%; height: auto; direction: ltr; }
     .grid { stroke: var(--border); }
     .tick, .change, .label { font-size: 10px; fill: var(--fg-muted); font-variant-numeric: tabular-nums; }
+    .change { font-size: 9px; }
+    .label.before { opacity: 0.6; }
+    .divider { stroke: var(--border); stroke-dasharray: 2 3; }
     .change, .label { text-anchor: middle; }
     .change.now, .label.now { fill: var(--fg); font-weight: 700; }
     .line { fill: none; stroke: var(--neutral-bar); stroke-width: 2; }
     .mean { stroke: var(--fg-muted); stroke-dasharray: 4 3; }
-    .hit { fill: transparent; cursor: pointer; outline: none; }
-    .hit:focus-visible { stroke: var(--primary); stroke-width: 2; }
-    .zoom { margin-bottom: 6px; }
-    .zoom h3 { margin: 0; }
+    .mean.before { opacity: 0.5; }
+    .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 4px; }
+    .legend .before { opacity: 0.7; }
     .legend i { display: inline-block; width: 14px; border-top: 1px dashed var(--fg-muted); vertical-align: middle; margin-inline-end: 4px; }
-    .back { padding: 0 12px; }
     circle { fill: var(--neutral-bar); }
+    circle.before { opacity: 0.5; }
     circle.now { fill: var(--out); }
     .days { margin-block: 12px; }
     .day { padding: 8px 2px; border-bottom: 1px solid var(--border); }
@@ -181,7 +181,7 @@ export class WeightPage {
   protected readonly H = CHART_H;
   protected readonly today = this.state.today;
   protected readonly reality = computed(() => realityLine(this.state.reality()));
-  /** Week start the chart is zoomed into; null shows every week. */
+  /** Start of the week on screen; null is this week. */
   protected readonly week = signal<string | null>(null);
 
   protected readonly view = computed(() => {
@@ -198,15 +198,34 @@ export class WeightPage {
     });
   });
 
+  /** §21: the week's cumulative deficit from the log and the change it predicts; only inside the loaded entries window. */
+  protected readonly deficit = computed(() => {
+    const v = this.view();
+    const profile = this.state.profile();
+    const goal = this.state.goal();
+    const today = this.state.today();
+    if (!v || !profile || !goal || v.week.start < addDays(today, -ENTRY_WINDOW_DAYS)) return null;
+    const s = summarizeWeek({ date: v.week.start, today, entries: this.state.entries(), days: this.state.days(), profile, goal, weighIns: this.state.weighIns() });
+    return s.totalDeficitKcal === null ? null : s;
+  });
+
   /** The chart's content as a sentence, for screen readers. */
   protected readonly chartLabel = computed(() => {
     const v = this.view();
     if (!v) return '';
-    const points = v.chart.points.map((p) => `${p.label} ${fmt(p.kg, 1)}`).join(', ');
-    if (!v.selectedWeek) return 'ממוצע משקל לשבוע: ' + points;
-    const mean = v.chart.mean ? `, ממוצע ${fmt(v.chart.mean.kg, 1)}` : '';
-    return `${weekTitle(v.selectedWeek, v.thisWeek.start)}, משקל לפי יום: ${points}${mean}`;
+    const points = v.chart.points.map((p) => `${shortDate(p.key)} ${fmt(p.kg, 1)}`).join(', ');
+    const means = v.chart.means.map((m) => `${m.before ? 'שבוע קודם' : weekTitle(v.week.start, v.thisWeek.start)} ממוצע ${fmt(m.kg, 1)}`).join(', ');
+    return `משקל לפי יום בשבועיים: ${points}. ${means}`;
   });
+
+  protected weekEnd(start: string): string {
+    return addDays(start, 6);
+  }
+
+  protected shiftWeek(days: number): void {
+    const v = this.view();
+    if (v) this.week.set(addDays(v.week.start, days));
+  }
 
   protected readonly progressLabel = computed(() => {
     const v = this.view();

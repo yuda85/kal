@@ -16,40 +16,54 @@ import {
   type WeighIn,
   type WeightMilestones,
 } from '../../domain';
-import { dayLetter, fmt, shortDate, signedKg } from '../../shared/format';
+import { dayLetter, fmt, shortDate } from '../../shared/format';
 
-export const WEIGHT_WEEKS = 12;
 export const CHART_W = 300;
 export const CHART_H = 150;
-const PLOT = { left: 34, right: CHART_W - 16, top: 26, bottom: 118 };
+const PLOT = { left: 34, right: CHART_W - 10, top: 26, bottom: 118 };
 
 export interface ChartPoint {
   x: number;
   y: number;
   kg: number;
-  /** Week start or day: the slot's date. */
+  /** The slot's date. */
   key: string;
   label: string;
-  /** Text above the point: the week's change, or the day's weight. */
+  /** The day's weight above the point; only on the chosen week. */
   note: string | null;
   current: boolean;
+  /** On the week before the chosen one: drawn muted. */
+  before: boolean;
+}
+
+export interface WeekMean {
+  x1: number;
+  x2: number;
+  y: number;
+  kg: number;
+  before: boolean;
 }
 
 export interface LineChart {
   points: ChartPoint[];
-  /** SVG polyline `points` strings; the line breaks over slots without weigh-ins. */
+  /** SVG polyline `points` strings: one per week through its weigh-ins. */
   lines: string[];
   ticks: { y: number; kg: number }[];
-  /** Axis labels: under each point, or under every slot when `allLabels`. */
-  labels: { x: number; text: string; current: boolean }[];
-  /** Horizontal distance between slots: the width of a slot's tap area. */
-  slot: number;
-  mean: { y: number; kg: number } | null;
+  /** A day letter under every slot. */
+  labels: { x: number; text: string; current: boolean; before: boolean }[];
+  /** Each week's mean as a dashed line over its own days. */
+  means: WeekMean[];
+  /** Where the chosen week starts: a divider between the two weeks. */
+  divider: number;
 }
 
 export interface WeightView {
   thisWeek: WeekWeight;
-  lastWeek: WeekWeight | null;
+  /** The week on screen (this week by default) and the one before it. */
+  week: WeekWeight;
+  previous: WeekWeight | null;
+  canGoBack: boolean;
+  canGoForward: boolean;
   currentKg: number | null;
   startKg: number;
   targetKg: number;
@@ -57,8 +71,6 @@ export interface WeightView {
   leftKg: number | null;
   /** 0..1 of the way from the start weight to the target. */
   progress: number;
-  /** Week start the chart is zoomed into, or null for the weekly chart. */
-  selectedWeek: string | null;
   chart: LineChart;
   days: { date: string; kg: number | null }[];
   eta: string | null;
@@ -68,18 +80,29 @@ export interface WeightView {
   ticks: { pct: number; reached: boolean }[];
 }
 
-interface Slot {
-  key: string;
-  label: string;
-  kg: number | null;
-  note: string | null;
-  current: boolean;
+export function weekTitle(start: string, thisWeekStart: string): string {
+  return start === thisWeekStart ? 'השבוע' : `שבוע ${shortDate(start)}`;
 }
 
-function lineChart(slots: Slot[], meanKg: number | null = null, allLabels = false): LineChart {
-  const kgs = slots.flatMap((s) => (s.kg === null ? [] : [s.kg]));
-  const slot = slots.length === 1 ? PLOT.right - PLOT.left : (PLOT.right - PLOT.left) / (slots.length - 1);
-  if (kgs.length === 0) return { points: [], lines: [], ticks: [], labels: [], slot, mean: null };
+/** §21: the chosen week and the week before it, day by day (14 slots), each week's mean as a dashed line. */
+export function twoWeekChart(weighIns: WeighIn[], start: string, today: string): LineChart {
+  const from = addDays(start, -7);
+  const end = addDays(start, 6);
+  const kgByDate = new Map(weighIns.map((w) => [w.date, w.kg]));
+  const dates = dateRange(from, end);
+  const slot = (PLOT.right - PLOT.left) / (dates.length - 1);
+  const x = (i: number) => PLOT.left + i * slot;
+  const means = [
+    { from: 0, first: from, last: addDays(start, -1) },
+    { from: 7, first: start, last: end < today ? end : today },
+  ].flatMap((w) => {
+    const kg = meanWeight(weighIns, w.first, w.last);
+    return kg === null ? [] : [{ i: w.from, kg, before: w.from === 0 }];
+  });
+  const kgs = [...dates.flatMap((d) => (kgByDate.has(d) ? [kgByDate.get(d)!] : [])), ...means.map((m) => m.kg)];
+  const labels = dates.map((d, i) => ({ x: x(i), text: dayLetter(d), current: d === today, before: i < 7 }));
+  const divider = (x(6) + x(7)) / 2;
+  if (kgs.length === 0) return { points: [], lines: [], ticks: [], labels, means: [], divider };
   const max = Math.max(...kgs);
   const min = Math.min(...kgs);
   const mid = (max + min) / 2;
@@ -87,63 +110,26 @@ function lineChart(slots: Slot[], meanKg: number | null = null, allLabels = fals
   const hi = mid + half;
   const lo = mid - half;
   const y = (kg: number) => PLOT.top + ((hi - kg) / (hi - lo)) * (PLOT.bottom - PLOT.top);
-  const x = (i: number) => (slots.length === 1 ? (PLOT.left + PLOT.right) / 2 : PLOT.left + i * slot);
 
-  const points: ChartPoint[] = [];
-  const lines: string[] = [];
-  let run: string[] = [];
-  slots.forEach((s, i) => {
-    if (s.kg === null) {
-      if (run.length > 1) lines.push(run.join(' '));
-      run = [];
-      return;
-    }
-    const point = { x: x(i), y: y(s.kg), kg: s.kg, key: s.key, label: s.label, note: s.note, current: s.current };
-    points.push(point);
-    run.push(`${point.x},${point.y}`);
+  const points: ChartPoint[] = dates.flatMap((date, i) => {
+    const kg = kgByDate.get(date);
+    if (kg === undefined) return [];
+    const before = i < 7;
+    return [{ x: x(i), y: y(kg), kg, key: date, label: dayLetter(date), note: before ? null : fmt(kg, 1), current: date === today, before }];
   });
-  if (run.length > 1) lines.push(run.join(' '));
+  // One line per week through its weigh-ins; the two weeks are not joined.
+  const lines = [true, false]
+    .map((before) => points.filter((p) => p.before === before))
+    .filter((run) => run.length > 1)
+    .map((run) => run.map((p) => `${p.x},${p.y}`).join(' '));
   return {
     points,
     lines,
     ticks: [hi, mid, lo].map((kg) => ({ kg, y: y(kg) })),
-    labels: slots.flatMap((s, i) => (allLabels || s.kg !== null ? [{ x: x(i), text: s.label, current: s.current }] : [])),
-    slot,
-    mean: meanKg === null ? null : { kg: meanKg, y: y(meanKg) },
+    labels,
+    means: means.map((m) => ({ x1: x(m.i) - slot / 2, x2: x(m.i + 6) + slot / 2, y: y(m.kg), kg: m.kg, before: m.before })),
+    divider,
   };
-}
-
-export function weekTitle(start: string, thisWeekStart: string): string {
-  return start === thisWeekStart ? 'השבוע' : `שבוע ${shortDate(start)}`;
-}
-
-export function weeklyChart(weeks: WeekWeight[], thisWeekStart: string): LineChart {
-  return lineChart(
-    weeks.map((w) => {
-      const current = w.start === thisWeekStart;
-      return {
-        key: w.start,
-        label: current ? 'השבוע' : shortDate(w.start),
-        kg: w.meanKg,
-        note: w.changeKg === null ? null : signedKg(w.changeKg),
-        current,
-      };
-    }),
-  );
-}
-
-/** One slot per day of the week from `start` (Sunday to Saturday), with the week's mean as a line. */
-export function dayChart(weighIns: WeighIn[], start: string, today: string): LineChart {
-  const end = addDays(start, 6);
-  const kgByDate = new Map(weighIns.map((w) => [w.date, w.kg]));
-  return lineChart(
-    dateRange(start, end).map((date) => {
-      const kg = kgByDate.get(date) ?? null;
-      return { key: date, label: dayLetter(date), kg, note: kg === null ? null : fmt(kg, 1), current: date === today };
-    }),
-    meanWeight(weighIns, start, end < today ? end : today),
-    true,
-  );
 }
 
 export function weightView(input: {
@@ -152,16 +138,16 @@ export function weightView(input: {
   weighIns: WeighIn[];
   energy: DayEnergy[];
   lowDayThresholdKcal: number;
-  /** Week start to zoom into; omitted for the weekly chart. */
+  /** Start of the week on screen; omitted for this week. */
   week?: string | null;
 }): WeightView {
   const { today, goal, weighIns } = input;
   const thisStart = weekStart(today);
-  const selectedWeek = input.week ?? null;
-  const daysStart = selectedWeek ?? thisStart;
-  const daysEnd = addDays(daysStart, 6);
   const from = goal.startDate < today ? goal.startDate : today;
   const weeks = weeklyWeights(weighIns, from, today);
+  const index = Math.max(0, weeks.findIndex((w) => w.start === (input.week ?? thisStart)));
+  const daysStart = weeks[index].start;
+  const daysEnd = addDays(daysStart, 6);
   const currentKg = currentWeight(weighIns, from, today);
   const span = goal.startWeightKg - goal.targetWeightKg;
   const lostKg = currentKg === null ? null : goal.startWeightKg - currentKg;
@@ -174,15 +160,17 @@ export function weightView(input: {
   }));
   return {
     thisWeek: weeks.at(-1)!,
-    lastWeek: weeks.at(-2) ?? null,
+    week: weeks[index],
+    previous: weeks[index - 1] ?? null,
+    canGoBack: index > 0,
+    canGoForward: index < weeks.length - 1,
     currentKg,
     startKg: goal.startWeightKg,
     targetKg: goal.targetWeightKg,
     lostKg,
     leftKg: currentKg === null ? null : Math.max(0, currentKg - goal.targetWeightKg),
     progress: lostKg === null || span <= 0 ? 0 : Math.min(1, Math.max(0, lostKg / span)),
-    selectedWeek,
-    chart: selectedWeek === null ? weeklyChart(weeks.slice(-WEIGHT_WEEKS), thisStart) : dayChart(weighIns, selectedWeek, today),
+    chart: twoWeekChart(weighIns, daysStart, today),
     days: dateRange(daysStart, daysEnd < today ? daysEnd : today).map((date) => ({ date, kg: kgByDate.get(date) ?? null })),
     eta: eta(series, goal, today),
     gap: reportGap({ today, goal, energy: input.energy, series, lowDayThresholdKcal: input.lowDayThresholdKcal }),

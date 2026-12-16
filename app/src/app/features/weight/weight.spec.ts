@@ -33,24 +33,26 @@ async function render() {
 }
 
 describe('WeightPage', () => {
-  it('zooms into a tapped week and back to every week', async () => {
+  it('leads with the week mean and steps back through the weeks', async () => {
     const fixture = await render();
     const el = fixture.nativeElement as HTMLElement;
-    const weeks = el.querySelectorAll<SVGRectElement>('rect.hit');
-    expect(weeks).toHaveLength(2);
+    expect(el.querySelector('.nav h2')!.textContent).toContain('השבוע');
+    expect(el.querySelector('.big')!.textContent).toContain('85');
+    expect(el.querySelector('.hero')!.textContent).toContain('−1');
+    const [back, next] = Array.from(el.querySelectorAll<HTMLButtonElement>('.nav button'));
+    expect(next.disabled).toBe(true);
 
-    weeks[0].dispatchEvent(new MouseEvent('click'));
+    back.click();
     await fixture.whenStable();
-    expect(el.querySelector('.zoom h3')!.textContent).toContain('שבוע 20.9');
-    expect(el.querySelector('.zoom .legend')!.textContent).toContain('ממוצע 86');
+    expect(el.querySelector('.nav h2')!.textContent).toContain('שבוע 20.9');
+    expect(el.querySelector('.big')!.textContent).toContain('86');
     expect(el.querySelector('.days h3')!.textContent).toContain('השקילות בשבוע 20.9');
     expect(el.querySelectorAll('.day')).toHaveLength(7);
-    expect(el.querySelector('rect.hit')).toBeNull();
+    expect(next.disabled).toBe(false);
 
-    el.querySelector<HTMLButtonElement>('button.back')!.click();
+    next.click();
     await fixture.whenStable();
-    expect(el.querySelector('.zoom')).toBeNull();
-    expect(el.querySelectorAll('rect.hit')).toHaveLength(2);
+    expect(el.querySelector('.nav h2')!.textContent).toContain('השבוע');
   });
 
   it('names the next weight milestone', async () => {
