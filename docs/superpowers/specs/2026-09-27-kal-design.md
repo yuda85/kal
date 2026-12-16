@@ -620,3 +620,16 @@ Owner requests of 2026-12-14, after using the app. This section overrides §11, 
 - **Recipes tab removed.** The page and its route go; recipes stay in the data and in Claude's links (`recipe` op, `recipeId` on add), so meal-prep logging through the chat still works. Bottom navigation: היום · שבוע · משקל · טיפים.
 - **Daily tip removed.** No dialog on the first open of the day, no rotation or reasons. Celebrations (§19) and the evening check-in no longer wait for it. `meta/tips` keeps only `starred` (old fields are ignored). The tips tab, stars and videos stay.
 - Saving from a link was checked against the database on 2026-12-14: every item the owner sent on 2026-12-13 was stored. What was missing was a place to see a past day, which the day summary adds.
+
+## 21. Cumulative weekly deficit, weight screen by week with navigation (added 2026-12-16)
+
+Owner requests of 2026-12-16. This section overrides §16 (weight screen) where they conflict.
+
+- **Cumulative deficit (domain).** `RangeSummary.totalDeficitKcal` = the sum of (out − counted) over the finished days of the range (the same days as `avgDeficitKcal`); `null` before a day has finished. `expectedChangeKg` = −total / 7700: the change in weight that deficit predicts, to set next to `weightChangeKg` (mean of this week's weigh-ins − last week's mean).
+- **Week screen.** The first card becomes "גירעון מצטבר" (the total) with "ממוצע ליום · יעד" under it. The weight card shows the change signed, with "לפי הגירעון X · מתוכנן Y" under it.
+- **Weight screen, top to bottom.**
+  1. A week header with ‹ › arrows: "השבוע", or "שבוע 6.12" with its dates. Back stops at the goal's start week, forward at this week. The choice is not saved.
+  2. Hero: the week's mean first ("86.6 ק״ג ממוצע"), then the change from the week before ("−0.6 ק״ג משבוע שעבר (87.2)", green when down). Without a weigh-in: "עוד לא נשקלת השבוע" / "לא נשקלת בשבוע הזה". Under it, while the week is inside the loaded entries window (90 days): "גירעון מצטבר X קל׳ · צפוי −0.9 ק״ג · בפועל −0.6".
+  3. Progress bar, reality line: unchanged.
+  4. Chart "שבועיים לפי יום": the week before and the chosen week, 14 day slots labeled by day letter, a dotted divider between the weeks. One point per real weigh-in; one line per week through its weigh-ins (the weeks are not joined); the weight above each point of the chosen week only; the week before muted; each week's mean as a dashed line over its own days, with a legend above the chart. The 12-week chart of weekly means and its zoom are removed.
+  5. "השקילות השבוע" / "השקילות בשבוע 6.12": the chosen week's days. Report gap and add button unchanged.
