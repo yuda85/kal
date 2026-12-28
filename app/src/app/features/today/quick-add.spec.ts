@@ -6,6 +6,7 @@ import { Toast } from '../../core/toast';
 import { QuickAdd } from './quick-add';
 import { QuickAddService } from './quick-add.service';
 
+beforeEach(() => localStorage.clear());
 afterEach(() => vi.useRealTimers());
 
 async function open(repo = seededRepository()) {
@@ -111,7 +112,7 @@ describe('QuickAdd', () => {
     expect(el.querySelector('.prompt')?.textContent).toContain('עוד לא נשקלת היום');
     el.querySelector<HTMLButtonElement>('button[data-action="later"]')!.click();
     expect(quickAdd.tab()).toBeNull();
-    expect(quickAdd.dismissedFor()).toBe('2026-09-27');
+    expect(quickAdd.promptedFor()).toBe('2026-09-27');
   });
 
   it('opened from a button it is no prompt', async () => {

@@ -19,6 +19,11 @@ export function signedKg(n: number): string {
   return r > 0 ? `+${fmt(r, 1)}` : r < 0 ? `−${fmt(-r, 1)}` : '0';
 }
 
+/** The name of a cumulative deficit: a negative one is a surplus, shown without a minus. */
+export function balanceLabel(totalDeficitKcal: number | null): string {
+  return totalDeficitKcal !== null && totalDeficitKcal < 0 ? 'עודף מצטבר' : 'גירעון מצטבר';
+}
+
 export function num(value: string): number | null {
   if (value.trim() === '') return null;
   const n = Number(value);

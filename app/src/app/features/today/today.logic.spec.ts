@@ -1,4 +1,4 @@
-import { signedKg, staleSyncHours, streakChip, targetBreakdown, weekTiles } from './today.logic';
+import { staleSyncHours, streakChip, targetBreakdown, weekTiles } from './today.logic';
 
 const summary = (over: Record<string, unknown> = {}) =>
   ({
@@ -93,12 +93,6 @@ describe('today logic', () => {
     expect(targetBreakdown(summary({ targetKcal: 1800 }), 3500, 0.92, 0.033).clampSentence).toBe('מגבלת המינימום שהגדרת מוסיפה 161');
   });
 
-  it('signs weight changes with a real minus', () => {
-    expect(signedKg(-0.34)).toBe('−0.3');
-    expect(signedKg(0.21)).toBe('+0.2');
-    expect(signedKg(0.04)).toBe('0');
-  });
-
   it('builds the week tiles: average with today, cumulative deficit of finished days', () => {
     const day = (date: string, countedKcal: number) => ({ date, countedKcal }) as never;
     const week = {
@@ -111,10 +105,10 @@ describe('today logic', () => {
     } as never;
     expect(weekTiles(week, '2026-09-01')).toEqual({
       avg: { kcal: 1600, days: 3 },
-      balance: { kcal: 900, surplus: false, days: 2, expected: '−0.1', actual: '−0.4' },
+      balance: { kcal: 900, label: 'גירעון מצטבר', days: 2, penalized: 0, expected: '−0.1', actual: '−0.4' },
     });
     const surplus = { ...(week as object), totalDeficitKcal: -640, expectedChangeKg: 640 / 7700, weightChangeKg: null } as never;
-    expect(weekTiles(surplus, '2026-09-01').balance).toEqual({ kcal: 640, surplus: true, days: 2, expected: '+0.1', actual: null });
+    expect(weekTiles(surplus, '2026-09-01').balance).toEqual({ kcal: 640, label: 'עודף מצטבר', days: 2, penalized: 0, expected: '+0.1', actual: null });
     const sunday = { ...(week as object), days: [day('2026-09-27', 300)], totalDeficitKcal: null, expectedChangeKg: null, daysLogged: 0 } as never;
     expect(weekTiles(sunday, '2026-09-01')).toEqual({ avg: { kcal: 300, days: 1 }, balance: null });
   });

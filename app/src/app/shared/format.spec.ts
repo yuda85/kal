@@ -1,4 +1,4 @@
-import { dayLetter, fmt, num, shortDate, signed, signedKg, warningText } from './format';
+import { balanceLabel, dayLetter, fmt, num, shortDate, signed, signedKg, warningText } from './format';
 
 describe('format', () => {
   it('formats numbers with separators and a dash for missing values', () => {
@@ -37,5 +37,13 @@ describe('format', () => {
     expect(dayLetter('2026-09-27')).toBe('א׳');
     expect(dayLetter('2026-10-03')).toBe('ש׳');
     expect(shortDate('2026-09-07')).toBe('7.9');
+  });
+});
+
+describe('balanceLabel', () => {
+  it('calls a negative deficit a surplus', () => {
+    expect(balanceLabel(-958)).toBe('עודף מצטבר');
+    expect(balanceLabel(900)).toBe('גירעון מצטבר');
+    expect(balanceLabel(null)).toBe('גירעון מצטבר');
   });
 });

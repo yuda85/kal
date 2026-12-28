@@ -1,5 +1,5 @@
 import { intakeSoFar, type DaySummary, type LoggingStreak, type WeekSummary } from '../../domain';
-import { fmt } from '../../shared/format';
+import { balanceLabel, fmt, signedKg } from '../../shared/format';
 
 export const STALE_SYNC_HOURS = 6;
 
@@ -78,17 +78,11 @@ export function targetBreakdown(s: DaySummary, defaultSteps: number, paceKgPerWe
   };
 }
 
-/** A weight change with its sign and a real minus: −0.3, +0.2, 0. */
-export function signedKg(kg: number): string {
-  const r = Math.round(kg * 10) / 10;
-  return r > 0 ? `+${fmt(r, 1)}` : r < 0 ? `−${fmt(-r, 1)}` : '0';
-}
-
 export interface WeekTiles {
   /** Mean intake from Sunday to today, today included. */
   avg: { kcal: number; days: number } | null;
   /** §21's cumulative deficit of the finished days, with the weight change it predicts and the real one. */
-  balance: { kcal: number; surplus: boolean; days: number; expected: string; actual: string | null } | null;
+  balance: { kcal: number; label: string; days: number; /** Finished days counted as the missing-day penalty. */ penalized: number; expected: string; actual: string | null } | null;
 }
 
 /** §22: the two week tiles on Today. */
@@ -102,8 +96,9 @@ export function weekTiles(week: WeekSummary, goalStart: string): WeekTiles {
         ? null
         : {
             kcal: Math.abs(total),
-            surplus: total < 0,
+            label: balanceLabel(total),
             days: week.daysLogged + week.imputedDays,
+            penalized: week.imputedDays,
             expected: signedKg(week.expectedChangeKg ?? 0),
             actual: week.weightChangeKg === null ? null : signedKg(week.weightChangeKg),
           },

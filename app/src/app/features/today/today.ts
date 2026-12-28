@@ -55,12 +55,15 @@ import { staleSyncHours, streakChip, targetBreakdown, weekTiles } from './today.
         </div>
         <div class="kpi wide balance">
           @if (tiles().balance; as d) {
-            <span class="l">{{ d.surplus ? 'עודף מצטבר השבוע' : 'גירעון מצטבר השבוע' }}</span>
+            <span class="l">{{ d.label }} השבוע</span>
             <span class="v"><span class="num">{{ fmt(d.kcal) }}</span> <span class="unit">קל׳</span></span>
             <span class="sub">
               @if (d.days === 1) { יום אחד שהסתיים } @else { <span class="num">{{ d.days }}</span> ימים שהסתיימו }
               · צפוי <span class="num">{{ d.expected }}</span> ק״ג@if (d.actual) { · במשקל <span class="num">{{ d.actual }}</span> ק״ג}
             </span>
+            @if (d.penalized > 0) {
+              <span class="sub penalty">@if (d.penalized === 1) { יום אחד לא הוזן במלואו ונחשב } @else { <span class="num">{{ d.penalized }}</span> ימים לא הוזנו במלואם ונחשבים } <span class="num">{{ fmt(missingKcal()) }}</span> קל׳</span>
+            }
           } @else {
             <span class="l">גירעון מצטבר השבוע</span>
             <span class="v">—</span>
@@ -176,13 +179,18 @@ export class Today {
     return weekTiles(week, goal.startDate);
   });
 
+  protected readonly missingKcal = computed(() => {
+    const profile = this.state.profile();
+    return profile ? settingsOf(profile).missingDayKcal : null;
+  });
+
   constructor() {
-    // §22: the daily weigh-in prompt — the weight sheet opens by itself until today has a weigh-in (before the evening check-in, which asks for it too).
+    // §22: the daily weigh-in prompt — the weight sheet opens by itself once a day while today has no weigh-in (before the evening check-in, which asks for it too).
     effect(() => {
       const today = this.state.today();
       if (!this.summary() || this.state.todayWeighIn()) return;
       if (this.quickAdd.tab() !== null || this.checkin.open() || this.celebrate.due().length > 0) return;
-      if (this.quickAdd.dismissedFor() === today || localTime(this.state.now()) >= CHECKIN_HOUR) return;
+      if (this.quickAdd.promptedFor() === today || localTime(this.state.now()) >= CHECKIN_HOUR) return;
       this.quickAdd.prompt(today);
     });
     effect(() => {

@@ -5,7 +5,7 @@ import { LucideChevronLeft, LucideChevronRight } from '@lucide/angular';
 import { KalState } from '../../core/kal-state';
 import { addDays, fullWeek, reportGap, settingsOf, STEPS_GOAL, STEPS_GREAT, STEPS_LOW, trendSeries } from '../../domain';
 import { fontsReady, weekChart } from '../../shared/charts';
-import { fmt, shortDate, signedKg } from '../../shared/format';
+import { balanceLabel, fmt, shortDate, signedKg } from '../../shared/format';
 import { realityLine } from '../../shared/reality-line';
 import { canGoBack, canGoBackMonth, monthView, shiftMonth, STEPS_BOTTOM, STEPS_H, STEPS_W, weekView, type MissingInput, type WeekView } from './week.logic';
 
@@ -42,9 +42,9 @@ const MISSING_LABEL: Record<MissingInput, string> = { steps: 'צעדים', weigh
 
         <div class="kpis">
           <div class="card">
-            <div class="muted small">גירעון מצטבר</div>
-            <div class="num value">{{ fmt(v.summary.totalDeficitKcal) }}</div>
-            <div class="muted small">ממוצע ליום <span class="num">{{ fmt(v.summary.avgDeficitKcal) }}</span> · יעד <span class="num">{{ fmt(v.summary.targetDeficitKcal) }}</span></div>
+            <div class="muted small">{{ balanceLabel(v.summary.totalDeficitKcal) }}</div>
+            <div class="num value">{{ fmt(abs(v.summary.totalDeficitKcal)) }}</div>
+            <div class="muted small">ממוצע ליום <span class="num">{{ fmt(abs(v.summary.avgDeficitKcal)) }}</span> · יעד גירעון <span class="num">{{ fmt(v.summary.targetDeficitKcal) }}</span></div>
           </div>
           <div class="card">
             <div class="muted small">שינוי במשקל (ממוצע)</div>
@@ -257,6 +257,8 @@ export class Week {
   protected readonly fmt = fmt;
   protected readonly shortDate = shortDate;
   protected readonly signedKg = signedKg;
+  protected readonly balanceLabel = balanceLabel;
+  protected readonly abs = (n: number | null) => (n === null ? null : Math.abs(n));
   protected readonly today = this.state.today;
   protected readonly canGoBack = canGoBack;
   protected readonly canGoBackMonth = canGoBackMonth;

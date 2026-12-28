@@ -6,6 +6,8 @@ import { CheckInService } from '../checkin/checkin.service';
 import { QuickAddService } from './quick-add.service';
 import { Today } from './today';
 
+beforeEach(() => localStorage.clear());
+
 async function render(now = NOW, prepare: (repo: FakeRepository) => void = () => undefined) {
   const repo = seededRepository();
   prepare(repo);
@@ -99,7 +101,7 @@ describe('Today', () => {
     expect(el.querySelector('app-target-card details')?.hasAttribute('open')).toBe(false);
   });
 
-  it('opens the weigh-in prompt while today has no weigh-in, once per app open', async () => {
+  it('opens the weigh-in prompt while today has no weigh-in, once a day', async () => {
     await render(NOW, (repo) => (repo.weighIns = [{ date: '2026-09-25', kg: 85.4 }]));
     const quickAdd = TestBed.inject(QuickAddService);
     expect(quickAdd.tab()).toBe('weight');
@@ -107,7 +109,28 @@ describe('Today', () => {
     quickAdd.close();
     TestBed.tick();
     expect(quickAdd.tab()).toBeNull();
-    expect(quickAdd.dismissedFor()).toBe('2026-09-27');
+
+    // Coming back to the app, or a fresh start of it, does not ask again the same day.
+    document.dispatchEvent(new Event('visibilitychange'));
+    TestBed.inject(KalState).now.set(NOW); // the event refreshes the clock to the real date
+    TestBed.tick();
+    expect(quickAdd.tab()).toBeNull();
+    TestBed.resetTestingModule();
+    await render(NOW, (repo) => (repo.weighIns = []));
+    expect(TestBed.inject(QuickAddService).tab()).toBeNull();
+  });
+
+  it('prompts again the next day', async () => {
+    localStorage.setItem('kal.weighInPrompted', '2026-09-26');
+    await render(NOW, (repo) => (repo.weighIns = []));
+    expect(TestBed.inject(QuickAddService).tab()).toBe('weight');
+  });
+
+  it('names a surplus and the penalized day behind it', async () => {
+    // Monday: Sunday has too little food, so it counts as the penalty.
+    const el = await render(new Date('2026-09-28T09:00:00Z'), (repo) => (repo.entries = []));
+    expect(el.querySelector('.balance .l')?.textContent).toContain('עודף מצטבר השבוע');
+    expect(el.querySelector('.balance .penalty')?.textContent).toContain('3,200');
   });
 
   it('does not prompt for a weigh-in when today is weighed', async () => {

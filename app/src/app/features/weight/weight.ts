@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { LucideChevronLeft, LucideChevronRight, LucideFlag } from '@lucide/angular';
 import { KalState } from '../../core/kal-state';
 import { addDays, dateRange, ENTRY_WINDOW_DAYS, summarizeWeek } from '../../domain';
-import { dayLetter, fmt, shortDate, signedKg } from '../../shared/format';
+import { balanceLabel, dayLetter, fmt, shortDate, signedKg } from '../../shared/format';
 import { realityLine } from '../../shared/reality-line';
 import { QuickAddService } from '../today/quick-add.service';
 import { CHART_H, CHART_W, weekTitle, weightView } from './weight.logic';
@@ -31,7 +31,7 @@ import { CHART_H, CHART_W, weekTitle, weightView } from './weight.logic';
         }
         @if (deficit(); as d) {
           <div class="deficit small muted">
-            גירעון מצטבר <span class="num">{{ fmt(d.totalDeficitKcal) }}</span> קל׳ · צפוי <span class="num" dir="ltr">{{ signedKg(d.expectedChangeKg!) }}</span> ק״ג@if (v.week.changeKg !== null) { · בפועל <span class="num" dir="ltr">{{ signedKg(v.week.changeKg) }}</span> }
+            {{ balanceLabel(d.totalDeficitKcal) }} <span class="num">{{ fmt(abs(d.totalDeficitKcal!)) }}</span> קל׳ · צפוי <span class="num" dir="ltr">{{ signedKg(d.expectedChangeKg!) }}</span> ק״ג@if (v.week.changeKg !== null) { · בפועל <span class="num" dir="ltr">{{ signedKg(v.week.changeKg) }}</span> }
           </div>
         }
       </section>
@@ -174,6 +174,8 @@ export class WeightPage {
   protected readonly quickAdd = inject(QuickAddService);
   protected readonly fmt = fmt;
   protected readonly signedKg = signedKg;
+  protected readonly balanceLabel = balanceLabel;
+  protected readonly abs = Math.abs;
   protected readonly weekTitle = weekTitle;
   protected readonly shortDate = shortDate;
   protected readonly dayLetter = dayLetter;
