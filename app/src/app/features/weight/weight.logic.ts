@@ -137,7 +137,6 @@ export function weightView(input: {
   goal: Goal;
   weighIns: WeighIn[];
   energy: DayEnergy[];
-  lowDayThresholdKcal: number;
   /** Start of the week on screen; omitted for this week. */
   week?: string | null;
 }): WeightView {
@@ -173,7 +172,7 @@ export function weightView(input: {
     chart: twoWeekChart(weighIns, daysStart, today),
     days: dateRange(daysStart, daysEnd < today ? daysEnd : today).map((date) => ({ date, kg: kgByDate.get(date) ?? null })),
     eta: eta(series, goal, today),
-    gap: reportGap({ today, goal, energy: input.energy, series, lowDayThresholdKcal: input.lowDayThresholdKcal }),
+    gap: reportGap({ today, goal, energy: input.energy, series }),
     milestones,
     ticks,
   };

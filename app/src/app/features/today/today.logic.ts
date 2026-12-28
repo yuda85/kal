@@ -82,7 +82,7 @@ export interface WeekTiles {
   /** Mean intake from Sunday to today, today included. */
   avg: { kcal: number; days: number } | null;
   /** §21's cumulative deficit of the finished days, with the weight change it predicts and the real one. */
-  balance: { kcal: number; label: string; days: number; /** Finished days counted as the missing-day penalty. */ penalized: number; expected: string; actual: string | null } | null;
+  balance: { kcal: number; label: string; days: number; /** Finished days without logged food: not in the total. */ unlogged: number; expected: string; actual: string | null } | null;
 }
 
 /** §22: the two week tiles on Today. */
@@ -97,8 +97,8 @@ export function weekTiles(week: WeekSummary, goalStart: string): WeekTiles {
         : {
             kcal: Math.abs(total),
             label: balanceLabel(total),
-            days: week.daysLogged + week.imputedDays,
-            penalized: week.imputedDays,
+            days: week.daysLogged,
+            unlogged: week.unloggedDays,
             expected: signedKg(week.expectedChangeKg ?? 0),
             actual: week.weightChangeKg === null ? null : signedKg(week.weightChangeKg),
           },

@@ -9,7 +9,7 @@ const weighIns = [
   { date: '2026-09-27', kg: 86.8 },
   { date: '2026-09-29', kg: 86.4 },
 ];
-const input = { today: '2026-09-30', goal: testGoal, weighIns, energy: [], lowDayThresholdKcal: 800 };
+const input = { today: '2026-09-30', goal: testGoal, weighIns, energy: [] };
 
 describe('weightView', () => {
   const v = weightView(input);

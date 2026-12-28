@@ -6,7 +6,7 @@ export const testProfile: Profile = {
   heightCm: 178,
   activityLevel: 'moderate',
   constraints: { protein: { max: 120 } },
-  settings: { lowDayThresholdKcal: 800 },
+  settings: {},
   activeGoalId: 'g1',
 };
 

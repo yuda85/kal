@@ -21,14 +21,15 @@ export interface WeekRow {
   date: string;
   label: string;
   workouts: { type: string; kcal: number }[];
-  inKcal: number;
+  /** null on a finished day without logged food, and so is the net. */
+  inKcal: number | null;
   outKcal: number;
   /** Entered steps; null when the day only has the default. */
   steps: number | null;
   /** That day's real weigh-in. */
   kg: number | null;
-  net: number;
-  imputed: boolean;
+  net: number | null;
+  unlogged: boolean;
   /** What a finished day still lacks (steps, a real weigh-in), so the owner can send it later. */
   missing: MissingInput[];
 }
@@ -70,7 +71,7 @@ export interface WeekView {
   labels: string[];
   inKcal: (number | null)[];
   outKcal: (number | null)[];
-  imputedIdx: number[];
+  unloggedIdx: number[];
 }
 
 function rowOf(d: DaySummary, finished: boolean, kg: number | null): WeekRow {
@@ -81,12 +82,12 @@ function rowOf(d: DaySummary, finished: boolean, kg: number | null): WeekRow {
     date: d.date,
     label: `${dayLetter(d.date)} ${shortDate(d.date)}`,
     workouts: d.expenditure.workouts.map((w) => ({ type: w.type, kcal: w.kcal })),
-    inKcal: d.countedKcal,
+    inKcal: d.unlogged ? null : d.intake.kcal,
     outKcal: d.expenditure.out,
     steps: d.expenditure.stepsSource === 'default' ? null : d.expenditure.steps,
     kg,
-    net: d.countedKcal - d.expenditure.out,
-    imputed: d.imputed,
+    net: d.unlogged ? null : d.intake.kcal - d.expenditure.out,
+    unlogged: d.unlogged,
     missing,
   };
 }
@@ -130,9 +131,12 @@ export function weekView(input: WeekInput): WeekView {
     steps: stepsChart(summary, input.today, input.goal.startDate),
     rows: summary.days.map((d) => rowOf(d, d.date < input.today && d.date >= input.goal.startDate, kgByDate.get(d.date) ?? null)),
     labels: dates.map((d) => `${dayLetter(d)} ${shortDate(d)}`),
-    inKcal: dates.map((d) => byDate.get(d)?.countedKcal ?? null),
+    inKcal: dates.map((date) => {
+      const d = byDate.get(date);
+      return d && !d.unlogged ? d.intake.kcal : null;
+    }),
     outKcal: dates.map((d) => byDate.get(d)?.expenditure.out ?? null),
-    imputedIdx: dates.flatMap((d, i) => (byDate.get(d)?.imputed ? [i] : [])),
+    unloggedIdx: dates.flatMap((d, i) => (byDate.get(d)?.unlogged ? [i] : [])),
   };
 }
 
@@ -142,7 +146,7 @@ export interface MonthCell {
   date: string;
   day: number;
   types: string[];
-  status: 'deficit' | 'surplus' | 'imputed' | 'today' | 'future' | 'before';
+  status: 'deficit' | 'surplus' | 'unlogged' | 'today' | 'future' | 'before';
 }
 
 export interface MonthView {
@@ -156,7 +160,7 @@ export function shiftMonth(month: string, delta: number): string {
   return new Date(Date.UTC(y, m - 1 + delta, 1)).toISOString().slice(0, 7);
 }
 
-/** Only offer a month whose first day is inside the loaded entry window; otherwise unloaded days would look penalized. */
+/** Only offer a month whose first day is inside the loaded entry window; otherwise unloaded days would look unlogged. */
 export function canGoBackMonth(month: string, today: string): boolean {
   return `${shiftMonth(month, -1)}-01` >= addDays(today, -ENTRY_WINDOW_DAYS);
 }
@@ -171,8 +175,8 @@ export function monthView(input: MonthInput): MonthView {
     if (date > input.today) return { ...base, status: 'future' };
     if (date === input.today) return { ...base, status: 'today' };
     if (date < input.goal.startDate) return { ...base, status: 'before' };
-    if (d!.imputed) return { ...base, status: 'imputed' };
-    return { ...base, status: d!.countedKcal <= d!.expenditure.out ? 'deficit' : 'surplus' };
+    if (d!.unlogged) return { ...base, status: 'unlogged' };
+    return { ...base, status: d!.intake.kcal <= d!.expenditure.out ? 'deficit' : 'surplus' };
   });
   const [y, m] = input.month.split('-').map(Number);
   return { summary, label: `${MONTHS[m - 1]} ${y}`, cells: [...Array.from({ length: lead }, () => null), ...cells] };

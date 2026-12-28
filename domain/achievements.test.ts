@@ -9,7 +9,6 @@ const base: AchievementInput = {
   entries: [],
   days: [],
   weighIns: [],
-  lowDayThresholdKcal: 800,
   entriesFrom: '2026-07-02',
 };
 const food = (...dates: string[]) => dates.map((date) => makeEntry({ date, kcal: 1500 }));
@@ -17,10 +16,10 @@ const food = (...dates: string[]) => dates.map((date) => makeEntry({ date, kcal:
 describe('loggingStreak', () => {
   it('counts logged days back from yesterday; today adds once logged and never breaks', () => {
     // 09-24 missed (grace of the week of 09-20), 09-23 missed too: the streak stops there
-    const entries = [...food('2026-09-25', '2026-09-26', '2026-09-27', '2026-09-28', '2026-09-29'), makeEntry({ date: '2026-09-30', kcal: 300 })];
+    const entries = [...food('2026-09-25', '2026-09-26', '2026-09-27', '2026-09-28', '2026-09-29')];
     const s = loggingStreak({ ...base, entries });
     expect(s).toEqual({ days: 5, capped: false, graceUsedThisWeek: false, todayCounted: false, start: '2026-09-25' });
-    const logged = loggingStreak({ ...base, entries: [...entries, makeEntry({ date: '2026-09-30', kcal: 600 })] });
+    const logged = loggingStreak({ ...base, entries: [...entries, makeEntry({ date: '2026-09-30', kcal: 300 })] });
     expect(logged.days).toBe(6);
     expect(logged.todayCounted).toBe(true);
   });
@@ -41,9 +40,9 @@ describe('loggingStreak', () => {
     expect(s.start).toBe('2026-09-24');
   });
 
-  it('does not count a day under the threshold', () => {
-    const entries = [makeEntry({ date: '2026-09-29', kcal: 799 }), makeEntry({ date: '2026-09-28', kcal: 799 })];
-    expect(loggingStreak({ ...base, entries }).days).toBe(0);
+  it('counts a day with any food, however little', () => {
+    const entries = [makeEntry({ date: '2026-09-29', kcal: 100 }), makeEntry({ date: '2026-09-28', kcal: 751 })];
+    expect(loggingStreak({ ...base, entries }).days).toBe(2);
   });
 
   it('is not cut by a goal change: a run longer than the goal age keeps its full length', () => {

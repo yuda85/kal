@@ -9,9 +9,10 @@ export function kcalByDate(entries: Entry[]): Map<string, number> {
   return byDate;
 }
 
-export function missingDays(from: string, to: string, today: string, entries: Entry[], thresholdKcal: number): string[] {
+/** §23: finished days without any logged food. */
+export function missingDays(from: string, to: string, today: string, entries: Entry[]): string[] {
   const byDate = kcalByDate(entries);
-  return dateRange(from, to).filter((d) => d < today && (byDate.get(d) ?? 0) < thresholdKcal);
+  return dateRange(from, to).filter((d) => d < today && !byDate.has(d));
 }
 
 export const GAP_WINDOW_DAYS = 14;
@@ -31,6 +32,7 @@ export interface ReportGap {
   expectedChangeKg: number;
   actualChangeKg: number;
   gapKcalPerDay: number;
+  /** Days of the window without logged food (no energy given for them). */
   incompleteDays: number;
   alert: boolean;
 }
@@ -40,7 +42,6 @@ export interface ReportGapInput {
   goal: Goal;
   energy: DayEnergy[];
   series: TrendPoint[];
-  lowDayThresholdKcal: number;
 }
 
 export function reportGap(input: ReportGapInput): ReportGap | null {
@@ -60,9 +61,8 @@ export function reportGap(input: ReportGapInput): ReportGap | null {
   let incompleteDays = 0;
   for (const date of dateRange(from, to)) {
     const e = energyByDate.get(date);
-    if (!e) return null;
-    net += e.inKcal - e.outKcal;
-    if (e.inKcal < input.lowDayThresholdKcal) incompleteDays += 1;
+    if (e) net += e.inKcal - e.outKcal;
+    else incompleteDays += 1;
   }
 
   const expectedChangeKg = net / KCAL_PER_KG;

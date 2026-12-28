@@ -413,7 +413,7 @@ Changed 2026-09-28 after the owner's review. BMR plus steps left out digestion a
 - Manual workouts: `{ type, kcal, durationMin? }`, `type` from Upper, Lower, Push, Pull, Legs, Full body, Cardio, אחר. The check-in sheet asks for calories and an optional duration.
 - The "target below BMR" warning fires when a typical day's target (`bmr × baseFactor − deficit`) is below 75% of BMR.
 
-### Missing-day penalty
+### Missing-day penalty (removed 2026-12-28, see §23)
 
 - A day that has ended (date < today), on or after the goal start, with logged food below `lowDayThresholdKcal` (800) counts as `settings.missingDayKcal` (3200) calories in, and is marked "not logged, counted as 3,200".
 - The penalty is computed, never written. Logging real food for that day removes it.
@@ -642,8 +642,18 @@ Owner request of 2026-12-28: Today should answer at a glance how much was eaten,
 - **Tiles under it:**
   - "אכלתי היום": today's intake so far.
   - "ממוצע ליום השבוע": mean counted intake from Sunday to today, today included (Monday averages Sunday and Monday). Days before the goal start do not count; a finished day without enough food counts as the penalty (`intakeSoFar`, domain).
-  - "גירעון מצטבר השבוע" (or "עודף" when negative), full width: §21's `totalDeficitKcal` for this week, the same number as on the week screen (finished days only, so today joins tomorrow), with how many days it covers, the weight change it predicts and this week's mean-of-weigh-ins change ("צפוי −0.2 ק״ג · במשקל −0.5 ק״ג"), so the logged deficit always sits next to the scale (§14). Before a day of the week has finished: "—" and "יופיע כאן מחר".
+  - "גירעון מצטבר השבוע" (or "עודף" when negative), full width: §21's `totalDeficitKcal` for this week, the same number as on the week screen (finished days only, so today joins tomorrow), with how many days it covers, the weight change it predicts and this week's mean-of-weigh-ins change ("צפוי −0.2 ק״ג · במשקל −0.5 ק״ג"), so the logged deficit always sits next to the scale (§14). Before a day of the week with logged food has finished: "—" and "נספר מימים שהסתיימו ונרשם בהם אוכל".
 - **Reality line, macro bars, entries:** unchanged.
 - **Target card:** a question and its answer instead of an equation first. Title "למה היעד היום X?"; one sentence ("היום אתה שורף כ-B קל׳. מורידים מזה D כדי לרדת P ק״ג בשבוע. מה שנשאר הוא היעד."), with the kcal constraint's part when it moved the target; "מה מעלה את היעד": steps above the default (what 1,000 more steps add, from `kcalPerStep`) and workouts; today's steps in words. The equation and the burn lines move into a closed "איך זה מחושב" disclosure.
 - **Daily weigh-in prompt:** while today has no weigh-in, the weight sheet opens by itself on Today, with "עוד לא נשקלת היום…" and "לא עכשיו". It waits for celebrations, never opens at or after 22:00 (the check-in asks for the weight then), and opens once a day per device (owner request of 2026-12-28; the date is kept in `localStorage`), however it was closed. The weigh-in chip stays.
-- **Surplus wording (fix of 2026-12-28):** a negative cumulative deficit reads "עודף מצטבר" without a minus on Today, the week screen and the weight screen alike. When finished days count as the missing-day penalty, the Today tile says so ("יום אחד לא הוזן במלואו ונחשב 3,200 קל׳").
+- **Surplus wording (fix of 2026-12-28):** a negative cumulative deficit reads "עודף מצטבר" without a minus on Today, the week screen and the weight screen alike.
+
+## 23. No missing-day penalty (added 2026-12-28)
+
+Owner decision of 2026-12-28, after a day with 751 kcal logged was counted as 3,200 and turned the week into a surplus. This section overrides every mention of the penalty, `lowDayThresholdKcal` (800) and `missingDayKcal` (3,200) above, §14 first.
+
+- A day counts exactly what was logged. There is no minimum and nothing is assumed.
+- A finished day (on or after the goal start) without any food entry is `unlogged`: it is left out of the averages, the cumulative deficit, the reality check's logged deficit and the week average on Today. Counting it as 0 kcal would invent a deficit of a whole day's burn. Today's tile says how many days were not counted; the week row reads "לא הוזן אוכל" with "—" for in and net.
+- The report-gap check does not judge a window that has an unlogged day.
+- Logging streak and full week (§19): a day with any food entry is a logged day.
+- The two settings are gone from the code; older profiles may still store them and they are ignored.

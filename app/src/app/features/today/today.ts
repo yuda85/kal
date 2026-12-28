@@ -61,13 +61,13 @@ import { staleSyncHours, streakChip, targetBreakdown, weekTiles } from './today.
               @if (d.days === 1) { יום אחד שהסתיים } @else { <span class="num">{{ d.days }}</span> ימים שהסתיימו }
               · צפוי <span class="num">{{ d.expected }}</span> ק״ג@if (d.actual) { · במשקל <span class="num">{{ d.actual }}</span> ק״ג}
             </span>
-            @if (d.penalized > 0) {
-              <span class="sub penalty">@if (d.penalized === 1) { יום אחד לא הוזן במלואו ונחשב } @else { <span class="num">{{ d.penalized }}</span> ימים לא הוזנו במלואם ונחשבים } <span class="num">{{ fmt(missingKcal()) }}</span> קל׳</span>
+            @if (d.unlogged > 0) {
+              <span class="sub unlogged">@if (d.unlogged === 1) { יום אחד בלי אוכל רשום לא נספר } @else { <span class="num">{{ d.unlogged }}</span> ימים בלי אוכל רשום לא נספרו }</span>
             }
           } @else {
             <span class="l">גירעון מצטבר השבוע</span>
             <span class="v">—</span>
-            <span class="sub">נספר מימים שהסתיימו, ויופיע כאן מחר</span>
+            <span class="sub">נספר מימים שהסתיימו ונרשם בהם אוכל</span>
           }
         </div>
       </section>
@@ -177,11 +177,6 @@ export class Today {
     const today = this.state.today();
     const week = summarizeWeek({ date: today, today, entries: this.state.entries(), days: this.state.days(), profile, goal, weighIns: this.state.weighIns() });
     return weekTiles(week, goal.startDate);
-  });
-
-  protected readonly missingKcal = computed(() => {
-    const profile = this.state.profile();
-    return profile ? settingsOf(profile).missingDayKcal : null;
   });
 
   constructor() {

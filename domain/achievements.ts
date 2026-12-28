@@ -14,7 +14,6 @@ export interface AchievementInput {
   entries: Entry[];
   days: Day[];
   weighIns: WeighIn[];
-  lowDayThresholdKcal: number;
   /** The first date whose entries are loaded. */
   entriesFrom: string;
 }
@@ -32,7 +31,7 @@ export interface LoggingStreak {
 /** §19: logged days back from yesterday, one missed day absorbed per Sunday–Saturday week; today only adds. */
 export function loggingStreak(input: AchievementInput): LoggingStreak {
   const kcal = kcalByDate(input.entries);
-  const logged = (date: string) => (kcal.get(date) ?? 0) >= input.lowDayThresholdKcal;
+  const logged = (date: string) => kcal.has(date);
   const graced = new Set<string>();
   let days = 0;
   let start: string | null = null;
@@ -78,7 +77,7 @@ export function fullWeek(input: AchievementInput, date: string): FullWeek {
   const dayByDate = new Map(input.days.map((d) => [d.date, d]));
   const weighed = new Set(input.weighIns.map((w) => w.date));
   const isFull = (d: string) =>
-    (kcal.get(d) ?? 0) >= input.lowDayThresholdKcal && enteredSteps(dayByDate.get(d)) !== null && weighed.has(d);
+    kcal.has(d) && enteredSteps(dayByDate.get(d)) !== null && weighed.has(d);
   const days = dateRange(start, addDays(start, 6)).map((d): { date: string; state: DayState } => {
     if (d < input.goal.startDate || d > input.today) return { date: d, state: 'open' };
     if (isFull(d)) return { date: d, state: 'full' };

@@ -3,7 +3,7 @@ import { Component, computed, DestroyRef, effect, inject, signal, viewChild, typ
 import type { Chart } from 'chart.js';
 import { LucideChevronLeft, LucideChevronRight } from '@lucide/angular';
 import { KalState } from '../../core/kal-state';
-import { addDays, fullWeek, reportGap, settingsOf, STEPS_GOAL, STEPS_GREAT, STEPS_LOW, trendSeries } from '../../domain';
+import { addDays, fullWeek, reportGap, STEPS_GOAL, STEPS_GREAT, STEPS_LOW, trendSeries } from '../../domain';
 import { fontsReady, weekChart } from '../../shared/charts';
 import { balanceLabel, fmt, shortDate, signedKg } from '../../shared/format';
 import { realityLine } from '../../shared/reality-line';
@@ -54,7 +54,7 @@ const MISSING_LABEL: Record<MissingInput, string> = { steps: 'צעדים', weigh
           <div class="card">
             <div class="muted small">ממוצע נכנס</div>
             <div class="num value">{{ fmt(v.summary.avgInKcal) }}</div>
-            <div class="muted small"><span class="num">{{ v.summary.daysLogged }}</span> ימים מדווחים · <span class="num">{{ v.summary.imputedDays }}</span> לא הוזנו</div>
+            <div class="muted small"><span class="num">{{ v.summary.daysLogged }}</span> ימים מדווחים · <span class="num">{{ v.summary.unloggedDays }}</span> לא הוזנו</div>
           </div>
           <div class="card">
             <div class="muted small">אימונים</div>
@@ -134,15 +134,15 @@ const MISSING_LABEL: Record<MissingInput, string> = { steps: 'צעדים', weigh
 
         <ul class="rows">
           @for (r of v.rows; track r.date) {
-            <li [class.imputed]="r.imputed" [class.gap]="r.missing.length > 0">
+            <li [class.unlogged]="r.unlogged" [class.gap]="r.missing.length > 0">
               <div class="row">
                 <span class="day">{{ r.label }}</span>
                 <span class="mid">
                   @for (w of r.workouts; track $index) { <span class="tag">{{ w.type }} <span class="num">{{ fmt(w.kcal) }}</span></span> }
-                  @if (r.imputed) { <span class="flag food">לא הוזן אוכל · נחשב <span class="num">{{ fmt(missingKcal()) }}</span></span> }
+                  @if (r.unlogged) { <span class="flag food">לא הוזן אוכל</span> }
                   @if (r.missing.length > 0) { <span class="flag input">חסר: {{ missingText(r.missing) }}</span> }
                 </span>
-                <span class="num net">{{ r.net > 0 ? '+' : '' }}{{ fmt(r.net) }}</span>
+                <span class="num net">{{ r.net !== null && r.net > 0 ? '+' : '' }}{{ fmt(r.net) }}</span>
               </div>
               <div class="facts">
                 <span>נכנס <span class="num">{{ fmt(r.inKcal) }}</span></span>
@@ -167,7 +167,7 @@ const MISSING_LABEL: Record<MissingInput, string> = { steps: 'צעדים', weigh
         <div class="kpis three">
           <div class="card"><div class="muted small">אימונים</div><div class="num value">{{ mv.summary.workoutsCount }}</div></div>
           <div class="card"><div class="muted small">בשבוע</div><div class="num value">{{ fmt(mv.summary.workoutsPerWeek, 1) }}</div></div>
-          <div class="card"><div class="muted small">לא הוזנו</div><div class="num value">{{ mv.summary.imputedDays }}</div></div>
+          <div class="card"><div class="muted small">לא הוזנו</div><div class="num value">{{ mv.summary.unloggedDays }}</div></div>
         </div>
         <p class="muted small">גירעון ביום: לפי הלוג <span class="num">{{ fmt(mv.summary.avgDeficitKcal) }}</span> · לפי המשקל <span class="num">{{ fmt(mv.summary.weightDeficitKcal) }}</span></p>
 
@@ -177,7 +177,7 @@ const MISSING_LABEL: Record<MissingInput, string> = { steps: 'צעדים', weigh
         <div class="cal">
           @for (c of mv.cells; track $index) {
             @if (c) {
-              <div class="cell" [class]="c.status"><span class="num">{{ c.day }}</span><span class="t">{{ c.status === 'imputed' ? '!' : c.types.join(' ') }}</span></div>
+              <div class="cell" [class]="c.status"><span class="num">{{ c.day }}</span><span class="t">{{ c.status === 'unlogged' ? '!' : c.types.join(' ') }}</span></div>
             } @else {
               <div></div>
             }
@@ -230,11 +230,11 @@ const MISSING_LABEL: Record<MissingInput, string> = { steps: 'צעדים', weigh
     .rows li { padding-block: 8px; padding-inline-start: 8px; border-block-end: 1px solid var(--border); border-inline-start: 3px solid transparent; font-size: 13px; }
     /* Red: no food logged. Orange: steps or a weigh-in missing. Always with text, never color alone. */
     .rows li.gap { border-inline-start-color: var(--missing); }
-    .rows li.imputed { color: var(--danger); border-inline-start-color: var(--danger); }
+    .rows li.unlogged { color: var(--danger); border-inline-start-color: var(--danger); }
     .day { flex: none; font-weight: 500; }
     .net { flex: none; }
     .facts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; font-size: 12px; color: var(--fg-muted); }
-    .rows li.imputed .facts { color: inherit; }
+    .rows li.unlogged .facts { color: inherit; }
     .mid { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; }
     .flag { font-size: 12px; border-radius: 999px; padding: 0 8px; }
     .flag.food { color: var(--danger-fg); background: var(--danger-bg); }
@@ -246,7 +246,7 @@ const MISSING_LABEL: Record<MissingInput, string> = { steps: 'צעדים', weigh
     /* Deficit is what the log says, not a verdict: a grey tint; only the weight reality check may look like "on track". */
     .cell.deficit { background: color-mix(in srgb, var(--neutral-bar) 15%, transparent); }
     .cell.surplus { background: var(--warning-bg); color: var(--warning-fg); }
-    .cell.imputed { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); font-weight: 500; }
+    .cell.unlogged { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); font-weight: 500; }
     .cell.today { outline: 2px solid var(--primary); }
     .cell.future, .cell.before { color: var(--fg-muted); border-style: dashed; }
     .t { font-weight: 500; font-size: 10px; }
@@ -283,11 +283,6 @@ export class Week {
   protected missingText(missing: MissingInput[]): string {
     return missing.map((m) => MISSING_LABEL[m]).join(' · ');
   }
-
-  protected readonly missingKcal = computed(() => {
-    const profile = this.state.profile();
-    return profile ? settingsOf(profile).missingDayKcal : null;
-  });
 
   private readonly input = computed(() => {
     const profile = this.state.profile();
@@ -335,7 +330,6 @@ export class Week {
       goal: input.goal,
       energy: this.state.recentEnergy(),
       series: trendSeries(input.weighIns, input.today),
-      lowDayThresholdKcal: settingsOf(input.profile).lowDayThresholdKcal,
     });
   });
 
@@ -357,6 +351,6 @@ export class Week {
     await fontsReady();
     if (token !== this.drawToken) return;
     this.chart?.destroy();
-    this.chart = weekChart(canvas, v.labels, v.inKcal, v.outKcal, v.imputedIdx);
+    this.chart = weekChart(canvas, v.labels, v.inKcal, v.outKcal, v.unloggedIdx);
   }
 }

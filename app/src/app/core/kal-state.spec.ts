@@ -60,12 +60,11 @@ describe('KalState', () => {
     expect(state.entries()).toEqual([]);
   });
 
-  it('penalizes a finished day without food and exposes the weight reality', () => {
+  it('leaves a finished day without food out of the energy and exposes the weight reality', () => {
     const state = setup();
-    expect(state.dayFor('2026-09-26')!.imputed).toBe(true);
-    expect(state.dayFor('2026-09-27')!.imputed).toBe(false);
-    expect(state.recentEnergy()).toHaveLength(14);
-    expect(state.recentEnergy().at(-1)).toMatchObject({ date: '2026-09-26', inKcal: 3200 });
+    expect(state.dayFor('2026-09-26')!.unlogged).toBe(true);
+    expect(state.dayFor('2026-09-27')!.unlogged).toBe(false);
+    expect(state.recentEnergy()).toEqual([]);
     expect(state.reality()!.status).toBe('no_data');
   });
 

@@ -63,13 +63,13 @@ export class KalState {
   readonly todaySummary = computed(() => this.dayFor(this.today()));
   readonly todayDay = computed(() => this.days().find((d) => d.date === this.today()));
   readonly todayWeighIn = computed(() => this.weighIns().find((w) => w.date === this.today()));
-  /** The finished days of the reality window, with the missing-day penalty applied. */
+  /** The finished days of the reality window, without the days that have no logged food (§23). */
   readonly recentEnergy = computed<DayEnergy[]>(() => {
     if (!this.goal() || !this.profile()) return [];
     const today = this.today();
-    return dateRange(addDays(today, -REALITY_WINDOW_DAYS), addDays(today, -1)).map((date) => {
+    return dateRange(addDays(today, -REALITY_WINDOW_DAYS), addDays(today, -1)).flatMap((date) => {
       const s = this.dayFor(date)!;
-      return { date, inKcal: s.countedKcal, outKcal: s.expenditure.out };
+      return s.unlogged ? [] : [{ date, inKcal: s.intake.kcal, outKcal: s.expenditure.out }];
     });
   });
   readonly reality = computed<Reality | null>(() => {
@@ -87,7 +87,6 @@ export class KalState {
       entries: this.entries(),
       days: this.days(),
       weighIns: this.weighIns(),
-      lowDayThresholdKcal: settingsOf(profile).lowDayThresholdKcal,
       entriesFrom: this.entriesFrom(),
     };
   });

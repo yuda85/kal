@@ -50,8 +50,7 @@ function row(s: DaySummary) {
   return {
     date: s.date,
     inKcal: s.intake.kcal,
-    countedKcal: s.countedKcal,
-    imputed: s.imputed,
+    unlogged: s.unlogged,
     outKcal: s.expenditure.out,
     protein: s.intake.protein,
     entries: s.entries.length,
@@ -69,9 +68,9 @@ async function profile(deps: Deps, today: string) {
   const bmrKcal = bmr(d.profile, trendKg, today);
   const typicalTargetKcal = typicalTarget(bmrKcal, settingsOf(d.profile).baseFactor, d.goal.dailyDeficitKcal, d.profile.constraints);
   const plannedKg = plannedWeight(d.goal, today);
-  const energy = dateRange(from, addDays(today, -1)).map((date) => {
+  const energy = dateRange(from, addDays(today, -1)).flatMap((date) => {
     const s = dayOf(d, date, today);
-    return { date, inKcal: s.countedKcal, outKcal: s.expenditure.out };
+    return s.unlogged ? [] : [{ date, inKcal: s.intake.kcal, outKcal: s.expenditure.out }];
   });
   return {
     profile: d.profile,
@@ -83,7 +82,7 @@ async function profile(deps: Deps, today: string) {
     plannedKg,
     eta: eta(series, d.goal, today),
     reality: realityCheck({ today, goal: d.goal, weighIns: d.weighIns, energy }),
-    reportGap: reportGap({ today, goal: d.goal, energy, series, lowDayThresholdKcal: d.profile.settings.lowDayThresholdKcal }),
+    reportGap: reportGap({ today, goal: d.goal, energy, series }),
   };
 }
 
@@ -99,7 +98,6 @@ async function week(deps: Deps, date: string, today: string) {
       w.end,
       today,
       d.entries,
-      d.profile.settings.lowDayThresholdKcal,
     ),
   };
 }
@@ -128,7 +126,6 @@ async function achievementsOf(deps: Deps, today: string) {
     entries: d.entries,
     days: d.days,
     weighIns: d.weighIns,
-    lowDayThresholdKcal: settingsOf(d.profile).lowDayThresholdKcal,
     entriesFrom: from,
   });
 }

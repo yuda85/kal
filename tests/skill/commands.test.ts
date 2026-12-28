@@ -23,7 +23,7 @@ describe('read commands', () => {
     expect(out.start).toBe('2026-09-27');
     expect(out.daysLogged).toBe(0);
     expect(out.missingDays).toEqual([]);
-    expect(out.days[0]).toEqual({ date: '2026-09-27', inKcal: 320, countedKcal: 320, imputed: false, outKcal: expect.any(Number), protein: 20, entries: 1, workouts: ['running'], stepsEntered: true, weighedIn: true });
+    expect(out.days[0]).toEqual({ date: '2026-09-27', inKcal: 320, unlogged: false, outKcal: expect.any(Number), protein: 20, entries: 1, workouts: ['running'], stepsEntered: true, weighedIn: true });
     expect(out.workoutsCount).toBe(1);
   });
 
@@ -37,7 +37,7 @@ describe('read commands', () => {
   it('achievements: returns streaks, the full week, step records and weight milestones', async () => {
     // fake reader: 320 kcal and 15,200 Garmin steps on 09-27, weigh-in 85 kg on 09-27, goal 90 → 80
     const out = (await run(['achievements'], { reader: fakeReader(), now: new Date('2026-09-28T10:00:00Z') })) as any;
-    expect(out.logging.days).toBe(0);
+    expect(out.logging.days).toBe(1);
     expect(out.steps.bestDay).toEqual({ date: '2026-09-27', steps: 15200 });
     expect(out.steps.streak.days).toBe(1);
     expect(out.weight.reachedKg).toBe(4);
@@ -75,15 +75,15 @@ describe('read commands', () => {
     expect(out.missingDays).toEqual(['2026-09-29', '2026-09-30']);
   });
 
-  it('month: summarizes the month with workouts and penalized days', async () => {
+  it('month: summarizes the month with workouts and days without food', async () => {
     const out = (await run(['month', '2026-09'], { reader: fakeReader(), now: new Date('2026-09-28T10:00:00Z') })) as any;
     expect(out.month).toBe('2026-09');
     expect(out.workoutsCount).toBe(1);
-    // 09-01..09-27 are finished; only 09-20 (999 kcal) is logged, 09-27 (320 kcal) is penalized
-    expect(out.daysLogged).toBe(1);
-    expect(out.imputedDays).toBe(26);
-    expect(out.days.find((d: any) => d.date === '2026-09-27')).toMatchObject({ inKcal: 320, countedKcal: 3200, imputed: true, workouts: ['running'] });
-    expect(out.days.find((d: any) => d.date === '2026-09-20').imputed).toBe(false);
+    // 09-01..09-27 are finished; 09-20 (999 kcal) and 09-27 (320 kcal) have food
+    expect(out.daysLogged).toBe(2);
+    expect(out.unloggedDays).toBe(25);
+    expect(out.days.find((d: any) => d.date === '2026-09-27')).toMatchObject({ inKcal: 320, unlogged: false, workouts: ['running'] });
+    expect(out.days.find((d: any) => d.date === '2026-09-20').unlogged).toBe(false);
   });
 
   it('rejects an invalid month', async () => {
@@ -95,13 +95,12 @@ describe('read commands', () => {
     await expect(run(['day', '2026-13-01'], { reader: fakeReader(), now })).rejects.toThrow('invalid date');
   });
 
-  it('profile: counts an under-logged day as the penalty in the reality check', async () => {
+  it('profile: the reality check takes a day as logged and leaves out days without food', async () => {
     const weights = ['2026-09-10', '2026-09-20', '2026-09-24', '2026-09-26', '2026-09-27'].map((id) => ({ id, data: { kg: 85 } }));
     const entries = [{ id: 'c1', data: { date: '2026-09-26', time: '08:00', name: 'קפה', kcal: 2, protein: null, carbs: null, fat: null, source: 'link' } }];
     const out = (await run(['profile'], { reader: fakeReader({ weights, entries }), now })) as any;
-    // 13 finished days 09-14..09-26, none logged: every day counts 3,200 in
-    expect(out.reality.loggedDeficitKcal).toBeLessThan(0);
+    // 13 finished days 09-14..09-26: only 09-26 has food (2 kcal)
     const day = (await run(['day', '2026-09-26'], { reader: fakeReader({ weights, entries }), now })) as any;
-    expect(out.reality.loggedDeficitKcal).toBeCloseTo(day.expenditure.out - 3200, 0);
+    expect(out.reality.loggedDeficitKcal).toBeCloseTo(day.expenditure.out - 2, 6);
   });
 });

@@ -21,7 +21,7 @@ describe('buildSetup', () => {
     expect(s.goal.dailyDeficitKcal).toBeCloseTo(495, 6);
     expect(s.profile).toMatchObject({ sex: 'male', heightCm: 178, activeGoalId: 'g2', constraints: { protein: { max: 120 } } });
     expect(s.profile).not.toHaveProperty('activityLevel');
-    expect(s.profile.settings).toEqual({ lowDayThresholdKcal: 800, defaultSteps: 3500, missingDayKcal: 3200 });
+    expect(s.profile.settings).toEqual({ defaultSteps: 3500 });
     expect(s.computed.macroTargets.protein).toBe(120);
     expect(s.computed.macroTargets.fat).toBeCloseTo((0.3 * (1842.5 * 1.2 - 495)) / 9, 6);
     expect(s.weighIn).toEqual({ date: '2026-09-27', kg: 90, time: '10:00' });
@@ -57,7 +57,7 @@ describe('buildSetup', () => {
 
   it('survives a profile document without settings', () => {
     const bare = { ...testProfile, settings: undefined } as unknown as typeof testProfile;
-    expect(buildSetup(form, { ...ctx, previousProfile: bare }).profile.settings.lowDayThresholdKcal).toBe(800);
+    expect(buildSetup(form, { ...ctx, previousProfile: bare }).profile.settings.defaultSteps).toBe(3500);
   });
 
   it('keeps the Garmin sync stamp of an existing profile', () => {

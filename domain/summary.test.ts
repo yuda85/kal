@@ -17,23 +17,18 @@ const entries = [
 ];
 
 describe('summarizeDay', () => {
-  it('counts a finished day with too little food as the missing-day penalty', () => {
+  it('takes a finished day as logged, however little it has', () => {
     const coffee = [makeEntry({ date: '2026-09-26', kcal: 2 })];
     const past = summarizeDay({ date: '2026-09-26', today: '2026-09-27', entries: coffee, profile: testProfile, goal: testGoal, weighIns });
-    expect(past.imputed).toBe(true);
-    expect(past.countedKcal).toBe(3200);
+    expect(past.unlogged).toBe(false);
     expect(past.intake.kcal).toBe(2);
   });
 
-  it('never penalizes today or days before the goal', () => {
-    expect(summarizeDay({ date, today: date, entries: [], profile: testProfile, goal: testGoal, weighIns }).imputed).toBe(false);
-    expect(summarizeDay({ date: '2026-08-20', today: date, entries: [], profile: testProfile, goal: testGoal, weighIns }).imputed).toBe(false);
-  });
-
-  it('keeps real intake once enough food is logged', () => {
-    const s = summarizeDay({ date: '2026-09-26', today: date, entries: [makeEntry({ date: '2026-09-26', kcal: 1900 })], profile: testProfile, goal: testGoal, weighIns });
-    expect(s.imputed).toBe(false);
-    expect(s.countedKcal).toBe(1900);
+  it('marks only finished days since the goal start without any food as unlogged', () => {
+    const unlogged = (d: string) => summarizeDay({ date: d, today: date, entries: [], profile: testProfile, goal: testGoal, weighIns }).unlogged;
+    expect(unlogged('2026-09-26')).toBe(true);
+    expect(unlogged(date)).toBe(false);
+    expect(unlogged('2026-08-20')).toBe(false);
   });
 
   const s = summarizeDay({ date, entries, day, profile: testProfile, goal: testGoal, weighIns });
@@ -123,10 +118,10 @@ describe('intakeSoFar', () => {
     expect(intakeSoFar(week('2026-09-28'), testGoal.startDate)).toEqual({ avgKcal: 1500, days: 2 });
   });
 
-  it('counts a finished day without enough food as the penalty', () => {
-    // Tuesday 09-29: Monday has 1,200, Sunday nothing → 3,200, Tuesday nothing yet
+  it('leaves out a finished day without food', () => {
+    // Tuesday 09-29: Monday has 1,200, Sunday nothing, Tuesday nothing yet
     const w = week('2026-09-29', [makeEntry({ date: '2026-09-28', kcal: 1200 })]);
-    expect(intakeSoFar(w, testGoal.startDate)).toEqual({ avgKcal: (3200 + 1200 + 0) / 3, days: 3 });
+    expect(intakeSoFar(w, testGoal.startDate)).toEqual({ avgKcal: 600, days: 2 });
   });
 
   it('leaves out days before the goal start', () => {
@@ -162,16 +157,16 @@ describe('summarizeWeek', () => {
     expect(w.days.map((d) => d.date)).toEqual(['2026-09-27', '2026-09-28', '2026-09-29', '2026-09-30']);
   });
 
-  it('averages every finished day, counting days without food as 3,200', () => {
+  it('averages the finished days with food, leaving out days without any', () => {
     expect(w.daysLogged).toBe(2);
-    expect(w.imputedDays).toBe(1);
-    expect(w.avgInKcal).toBeCloseTo((1800 + 2000 + 3200) / 3, 6);
+    expect(w.unloggedDays).toBe(1);
+    expect(w.avgInKcal).toBe(1900);
     expect(w.avgProtein).toBe(105);
     expect(w.avgDeficitKcal).toBeCloseTo(w.avgOutKcal! - w.avgInKcal!, 6);
   });
 
   it('sums the deficit of the finished days and the weight change it predicts', () => {
-    expect(w.totalDeficitKcal).toBeCloseTo(w.avgDeficitKcal! * 3, 6);
+    expect(w.totalDeficitKcal).toBeCloseTo(w.avgDeficitKcal! * 2, 6);
     expect(w.expectedChangeKg).toBeCloseTo(-w.totalDeficitKcal! / 7700, 10);
   });
 
@@ -194,7 +189,7 @@ describe('summarizeWeek', () => {
     expect(past.plannedChangeKg).toBeCloseTo(-0.45, 10);
   });
 
-  it('counts an under-logged finished day as the penalty', () => {
+  it('counts a day with little food as logged', () => {
     const partial = summarizeWeek({
       date: '2026-09-30',
       today: '2026-09-30',
@@ -204,8 +199,8 @@ describe('summarizeWeek', () => {
       goal: testGoal,
       weighIns: weekWeighIns,
     });
-    expect(partial.daysLogged).toBe(2);
-    expect(partial.avgInKcal).toBeCloseTo((1800 + 2000 + 3200) / 3, 6);
+    expect(partial.daysLogged).toBe(3);
+    expect(partial.avgInKcal).toBeCloseTo((1800 + 2000 + 300) / 3, 6);
   });
 
   it('reports no weekly change for a week without weigh-ins', () => {
@@ -280,12 +275,12 @@ describe('summarizeMonth', () => {
     expect(m.days).toHaveLength(15);
   });
 
-  it('counts workouts, per-week rate and penalized days', () => {
+  it('counts workouts, per-week rate and unlogged days', () => {
     expect(m.workoutsCount).toBe(2);
     expect(m.workoutsPerWeek).toBeCloseTo((2 * 7) / 15, 6);
-    // goal starts 09-01: 1..14 finished, 2 logged, 12 penalized
+    // goal starts 09-01: 1..14 finished, 2 logged, 12 without food
     expect(m.daysLogged).toBe(2);
-    expect(m.imputedDays).toBe(12);
+    expect(m.unloggedDays).toBe(12);
   });
 
   it('compares the month mean with the previous equal-length span', () => {

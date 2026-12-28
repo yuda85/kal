@@ -162,9 +162,7 @@ export function buildSetup(
     ...(f.bodyFatPct !== null ? { bodyFatPct: f.bodyFatPct } : {}),
     constraints,
     settings: {
-      lowDayThresholdKcal: prevSettings?.lowDayThresholdKcal ?? 800,
       defaultSteps: prevSettings?.defaultSteps ?? 3500,
-      missingDayKcal: prevSettings?.missingDayKcal ?? 3200,
       ...(prevSettings?.baseFactor !== undefined ? { baseFactor: prevSettings.baseFactor } : {}),
     },
     activeGoalId: goal.id,

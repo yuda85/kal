@@ -72,8 +72,8 @@ describe('Today', () => {
   });
 
   it('shows the logging streak chip, dashed while today is not logged yet', async () => {
-    // seeded: 320 kcal today (under 800), nothing before → no streak; add yesterday's food
-    const el = await render(NOW, (repo) => repo.entries.push({ ...repo.entries[0], id: 'y1', date: '2026-09-26', kcal: 1500 }));
+    // food yesterday only
+    const el = await render(NOW, (repo) => (repo.entries = [{ ...repo.entries[0], id: 'y1', date: '2026-09-26', kcal: 1500 }]));
     const chip = el.querySelector('.chip.streak')!;
     expect(chip.textContent).toContain('יום אחד');
     expect(chip.textContent).toContain('היום?');
@@ -91,7 +91,7 @@ describe('Today', () => {
     expect(el.querySelector('.kpi.eaten')?.textContent).toContain('320');
     expect(el.querySelector('.kpi.avg')?.textContent).toContain('320');
     expect(el.querySelector('.kpi.avg')?.textContent).toContain('היום בלבד');
-    expect(el.querySelector('.kpi.balance')?.textContent).toContain('יופיע כאן מחר');
+    expect(el.querySelector('.kpi.balance')?.textContent).toContain('נספר מימים שהסתיימו');
   });
 
   it('answers why the target is what it is, with the calculation one tap away', async () => {
@@ -126,11 +126,17 @@ describe('Today', () => {
     expect(TestBed.inject(QuickAddService).tab()).toBe('weight');
   });
 
-  it('names a surplus and the penalized day behind it', async () => {
-    // Monday: Sunday has too little food, so it counts as the penalty.
-    const el = await render(new Date('2026-09-28T09:00:00Z'), (repo) => (repo.entries = []));
-    expect(el.querySelector('.balance .l')?.textContent).toContain('עודף מצטבר השבוע');
-    expect(el.querySelector('.balance .penalty')?.textContent).toContain('3,200');
+  it('counts a finished day by what was logged, however little', async () => {
+    const el = await render(new Date('2026-09-28T09:00:00Z'), (repo) => (repo.entries = [{ ...repo.entries[0], date: '2026-09-27', kcal: 751 }]));
+    expect(el.querySelector('.balance .l')?.textContent).toContain('גירעון מצטבר השבוע');
+    expect(el.querySelector('.balance .unlogged')).toBeNull();
+  });
+
+  it('does not count a finished day without food, and says so', async () => {
+    // Tuesday: Sunday has food, Monday nothing.
+    const el = await render(new Date('2026-09-29T09:00:00Z'), (repo) => (repo.entries = [{ ...repo.entries[0], date: '2026-09-27', kcal: 1500 }]));
+    expect(el.querySelector('.balance')?.textContent).toContain('יום אחד שהסתיים');
+    expect(el.querySelector('.balance .unlogged')?.textContent).toContain('יום אחד בלי אוכל רשום');
   });
 
   it('does not prompt for a weigh-in when today is weighed', async () => {

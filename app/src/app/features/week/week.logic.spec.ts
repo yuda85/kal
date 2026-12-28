@@ -29,19 +29,19 @@ describe('weekView', () => {
   });
 
   it('fills values up to today and leaves the future empty', () => {
-    expect(v.inKcal.slice(0, 4)).toEqual([1800, 3200, 3200, 0]);
+    expect(v.inKcal.slice(0, 4)).toEqual([1800, null, 300, 0]);
     expect(v.inKcal.slice(4)).toEqual([null, null, null]);
     expect(v.outKcal[0]).toBeGreaterThan(0);
   });
 
-  it('marks penalized past days and their positions', () => {
-    expect(v.imputedIdx).toEqual([1, 2]);
-    expect(v.rows.filter((r) => r.imputed).map((r) => r.date)).toEqual(['2026-09-28', '2026-09-29']);
+  it('marks past days without food and their positions', () => {
+    expect(v.unloggedIdx).toEqual([1]);
+    expect(v.rows.filter((r) => r.unlogged).map((r) => r.date)).toEqual(['2026-09-28']);
   });
 });
 
 describe('week rows', () => {
-  it('shows the workout types, the net and penalized days', () => {
+  it('shows the workout types, the net and days without food', () => {
     const v = weekView({
       date: '2026-09-30',
       today: '2026-09-30',
@@ -51,9 +51,9 @@ describe('week rows', () => {
       goal: testGoal,
       weighIns: [{ date: '2026-09-27', kg: 85 }],
     });
-    expect(v.rows[0]).toMatchObject({ date: '2026-09-27', workouts: [{ type: 'Push', kcal: 350 }], imputed: false });
-    expect(v.rows[1]).toMatchObject({ date: '2026-09-28', imputed: true });
-    expect(v.rows[1].net).toBeGreaterThan(0);
+    expect(v.rows[0]).toMatchObject({ date: '2026-09-27', workouts: [{ type: 'Push', kcal: 350 }], unlogged: false });
+    expect(v.rows[1]).toMatchObject({ date: '2026-09-28', unlogged: true });
+    expect(v.rows[1]).toMatchObject({ inKcal: null, net: null });
   });
 
   it('summarizes each day: in, out, entered steps and the real weigh-in', () => {
@@ -87,7 +87,7 @@ describe('missing inputs', () => {
   it('lists the steps and weigh-in each finished day still lacks, never today', () => {
     const v = weekView(input);
     expect(v.rows.map((r) => r.missing)).toEqual([[], ['steps', 'weight'], ['steps', 'weight'], []]);
-    expect(v.rows[2].imputed).toBe(true);
+    expect(v.rows[2].unlogged).toBe(true);
   });
 
   it('asks for nothing before the goal started', () => {
@@ -176,10 +176,10 @@ describe('monthView', () => {
     expect(v.label).toBe('ספטמבר 2026');
   });
 
-  it('marks workouts, deficits, penalties, today and the future', () => {
+  it('marks workouts, deficits, days without food, today and the future', () => {
     const cell = (d: number) => v.cells.find((c) => c?.day === d)!;
     expect(cell(2)).toMatchObject({ types: ['Legs'], status: 'deficit' });
-    expect(cell(3).status).toBe('imputed');
+    expect(cell(3).status).toBe('unlogged');
     expect(cell(15).status).toBe('today');
     expect(cell(16).status).toBe('future');
   });

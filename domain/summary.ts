@@ -43,8 +43,8 @@ export interface DaySummary {
   remainingKcal: number;
   macros: Record<MacroKey, MacroLine>;
   warnings: Warning[];
-  imputed: boolean;
-  countedKcal: number;
+  /** §23: a finished day on or after the goal start without any logged food; left out of every average and sum. */
+  unlogged: boolean;
   /** A real weigh-in that day (a carried weight does not count). */
   weighedIn: boolean;
 }
@@ -108,9 +108,8 @@ export function summarizeDay(input: DayInput): DaySummary {
   // Judge the goal on a typical day (default steps, no workout), not on the partial day.
   const typical = typicalTarget(bmrKcal, settings.baseFactor, goal.dailyDeficitKcal, {});
   if (typical < 0.75 * bmrKcal) warnings.push({ code: 'below_bmr', value: typical, limit: bmrKcal });
-  // A finished day without enough food counts as the missing-day penalty.
-  const imputed =
-    input.today !== undefined && date < input.today && date >= goal.startDate && intake.kcal < settings.lowDayThresholdKcal;
+  const unlogged =
+    input.today !== undefined && date < input.today && date >= goal.startDate && entries.length === 0;
   return {
     date,
     entries,
@@ -120,8 +119,7 @@ export function summarizeDay(input: DayInput): DaySummary {
     deficitKcal: goal.dailyDeficitKcal,
     targetKcal,
     remainingKcal: targetKcal - intake.kcal,
-    imputed,
-    countedKcal: imputed ? settings.missingDayKcal : intake.kcal,
+    unlogged,
     weighedIn: input.weighIns.some((w) => w.date === date),
     macros,
     warnings,
@@ -142,11 +140,11 @@ export interface RangeSummary {
   end: string;
   days: DaySummary[];
   daysLogged: number;
-  imputedDays: number;
+  unloggedDays: number;
   avgInKcal: number | null;
   avgOutKcal: number | null;
   avgDeficitKcal: number | null;
-  /** §21: sum of (out − counted) over the finished days; null without one. */
+  /** §21: sum of (out − in) over the finished days with logged food; null without one. */
   totalDeficitKcal: number | null;
   /** §21: the weight change that total deficit predicts (−total / 7700). */
   expectedChangeKg: number | null;
@@ -178,21 +176,21 @@ function summarizeRange(start: string, end: string, input: RangeInput): RangeSum
     }),
   );
   const finished = days.filter((d) => d.date < input.today && d.date >= input.goal.startDate);
-  const logged = finished.filter((d) => !d.imputed);
+  const logged = finished.filter((d) => !d.unlogged);
   const stepped = finished.filter((d) => d.expenditure.stepsSource !== 'default');
   // Mean of real weigh-ins vs the previous range of the same length (§16); the trend stays for status and ETA.
   const weightChangeKg = weightChange(input.weighIns, start, end, input.today);
   const length = daysBetween(start, end) + 1;
-  const deficits = finished.map((d) => d.expenditure.out - d.countedKcal);
+  const deficits = logged.map((d) => d.expenditure.out - d.intake.kcal);
   const totalDeficitKcal = deficits.length === 0 ? null : deficits.reduce((a, b) => a + b, 0);
   return {
     start,
     end,
     days,
     daysLogged: logged.length,
-    imputedDays: finished.length - logged.length,
-    avgInKcal: average(finished.map((d) => d.countedKcal)),
-    avgOutKcal: average(finished.map((d) => d.expenditure.out)),
+    unloggedDays: finished.length - logged.length,
+    avgInKcal: average(logged.map((d) => d.intake.kcal)),
+    avgOutKcal: average(logged.map((d) => d.expenditure.out)),
     avgDeficitKcal: average(deficits),
     totalDeficitKcal,
     expectedChangeKg: totalDeficitKcal === null ? null : -totalDeficitKcal / KCAL_PER_KG,
@@ -226,12 +224,12 @@ export function summarizeWeek(input: WeekInput): WeekSummary {
 }
 
 /**
- * §22: mean counted intake from the range's first day to today, today included (Monday averages Sunday and Monday).
- * Days before the goal start do not count; a finished day without enough food counts as the penalty, like everywhere else.
+ * §22: mean intake from the range's first day to today, today included (Monday averages Sunday and Monday).
+ * Days before the goal start do not count; nor do finished days without logged food.
  */
 export function intakeSoFar(range: RangeSummary, goalStart: string): { avgKcal: number; days: number } | null {
-  const days = range.days.filter((d) => d.date >= goalStart);
-  return days.length === 0 ? null : { avgKcal: days.reduce((sum, d) => sum + d.countedKcal, 0) / days.length, days: days.length };
+  const days = range.days.filter((d) => d.date >= goalStart && !d.unlogged);
+  return days.length === 0 ? null : { avgKcal: days.reduce((sum, d) => sum + d.intake.kcal, 0) / days.length, days: days.length };
 }
 
 export interface MonthInput extends RangeInput {

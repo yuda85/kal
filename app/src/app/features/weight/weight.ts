@@ -111,7 +111,7 @@ import { CHART_H, CHART_W, weekTitle, weightView } from './weight.logic';
           <div class="row"><span>בדיקת דיווח · <span class="num">{{ gapDays(g.from, g.to) }}</span> ימים</span>
             <span [class.error]="g.alert">{{ g.incompleteDays > 0 ? 'לא נבדק' : g.alert ? 'פער' : 'תקין' }}</span></div>
           @if (g.incompleteDays > 0) {
-            <div class="muted small">חסרים <span class="num">{{ g.incompleteDays }}</span> ימים מלאים, אי אפשר לבדוק את הדיוק.</div>
+            <div class="muted small"><span class="num">{{ g.incompleteDays }}</span> ימים בלי אוכל רשום, אי אפשר לבדוק את הדיוק.</div>
           } @else {
             <div class="muted small">צפוי <span class="num">{{ fmt(g.expectedChangeKg, 1) }}</span> · בפועל <span class="num">{{ fmt(g.actualChangeKg, 1) }}</span> kg</div>
             @if (g.alert) {
@@ -195,7 +195,6 @@ export class WeightPage {
       goal,
       weighIns: this.state.weighIns(),
       energy: this.state.recentEnergy(),
-      lowDayThresholdKcal: profile.settings.lowDayThresholdKcal,
       week: this.week(),
     });
   });

@@ -143,11 +143,9 @@ export class CheckIn {
   });
   protected readonly food = computed(() => {
     const s = this.state.todaySummary();
-    const profile = this.state.profile();
-    if (!s || !profile) return null;
-    const settings = settingsOf(profile);
-    if (s.intake.kcal >= settings.lowDayThresholdKcal) return { ok: true, text: `אוכל: נרשמו ${fmt(s.intake.kcal)} קל׳ היום` };
-    return { ok: false, text: `נרשמו רק ${fmt(s.intake.kcal)} קל׳. אם לא תזין, היום ייחשב ${fmt(settings.missingDayKcal)}` };
+    if (!s) return null;
+    if (s.entries.length > 0) return { ok: true, text: `אוכל: נרשמו ${fmt(s.intake.kcal)} קל׳ היום` };
+    return { ok: false, text: 'עוד לא נרשם אוכל היום. יום בלי אוכל רשום לא נכנס לחישוב' };
   });
 
   protected patch<K extends keyof CheckInDraft>(key: K, value: CheckInDraft[K]): void {

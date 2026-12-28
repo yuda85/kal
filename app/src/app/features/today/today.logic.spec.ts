@@ -94,21 +94,21 @@ describe('today logic', () => {
   });
 
   it('builds the week tiles: average with today, cumulative deficit of finished days', () => {
-    const day = (date: string, countedKcal: number) => ({ date, countedKcal }) as never;
+    const day = (date: string, kcal: number) => ({ date, intake: { kcal } }) as never;
     const week = {
       days: [day('2026-09-27', 1800), day('2026-09-28', 2400), day('2026-09-29', 600)],
       totalDeficitKcal: 900,
       expectedChangeKg: -900 / 7700,
       weightChangeKg: -0.4,
       daysLogged: 2,
-      imputedDays: 0,
+      unloggedDays: 0,
     } as never;
     expect(weekTiles(week, '2026-09-01')).toEqual({
       avg: { kcal: 1600, days: 3 },
-      balance: { kcal: 900, label: 'גירעון מצטבר', days: 2, penalized: 0, expected: '−0.1', actual: '−0.4' },
+      balance: { kcal: 900, label: 'גירעון מצטבר', days: 2, unlogged: 0, expected: '−0.1', actual: '−0.4' },
     });
     const surplus = { ...(week as object), totalDeficitKcal: -640, expectedChangeKg: 640 / 7700, weightChangeKg: null } as never;
-    expect(weekTiles(surplus, '2026-09-01').balance).toEqual({ kcal: 640, label: 'עודף מצטבר', days: 2, penalized: 0, expected: '+0.1', actual: null });
+    expect(weekTiles(surplus, '2026-09-01').balance).toEqual({ kcal: 640, label: 'עודף מצטבר', days: 2, unlogged: 0, expected: '+0.1', actual: null });
     const sunday = { ...(week as object), days: [day('2026-09-27', 300)], totalDeficitKcal: null, expectedChangeKg: null, daysLogged: 0 } as never;
     expect(weekTiles(sunday, '2026-09-01')).toEqual({ avg: { kcal: 300, days: 1 }, balance: null });
   });
