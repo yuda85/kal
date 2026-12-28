@@ -40,8 +40,9 @@ try {
   console.log(JSON.stringify({ items, totalKcal: items.reduce((sum, i) => sum + i.kcal, 0) }));
 
   if (open) {
-    const opener = process.platform === 'darwin' ? 'open' : 'xdg-open';
-    spawn(opener, [url], { stdio: 'ignore', detached: true }).unref();
+    const [opener, ...args] =
+      process.platform === 'win32' ? ['rundll32', 'url.dll,FileProtocolHandler'] : [process.platform === 'darwin' ? 'open' : 'xdg-open'];
+    spawn(opener, [...args, url], { stdio: 'ignore', detached: true }).unref();
   }
 } catch (e) {
   console.error(`link error: ${e instanceof Error ? e.message : String(e)}`);
