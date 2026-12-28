@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { monthEnd, summarizeDay, summarizeMonth, summarizeWeek } from './summary.ts';
+import { intakeSoFar, monthEnd, summarizeDay, summarizeMonth, summarizeWeek } from './summary.ts';
 import { makeEntry, testGoal, testProfile } from './testing.ts';
 import type { Day } from './types.ts';
 
@@ -111,6 +111,27 @@ describe('summarizeDay', () => {
     const w = summarizeDay({ date, entries: [], day, profile: testProfile, goal: testGoal, weighIns: [] });
     expect(w.trendKg).toBe(90);
     expect(Number.isNaN(w.targetKcal)).toBe(false);
+  });
+});
+
+describe('intakeSoFar', () => {
+  const week = (today: string, entries = [makeEntry({ date: '2026-09-27', kcal: 1800 }), makeEntry({ date: '2026-09-28', kcal: 1200 })]) =>
+    summarizeWeek({ date: today, today, entries, days: [], profile: testProfile, goal: testGoal, weighIns: [] });
+
+  it('averages Sunday to today with today included', () => {
+    // Monday 09-28: (1,800 + 1,200 so far) / 2
+    expect(intakeSoFar(week('2026-09-28'), testGoal.startDate)).toEqual({ avgKcal: 1500, days: 2 });
+  });
+
+  it('counts a finished day without enough food as the penalty', () => {
+    // Tuesday 09-29: Monday has 1,200, Sunday nothing → 3,200, Tuesday nothing yet
+    const w = week('2026-09-29', [makeEntry({ date: '2026-09-28', kcal: 1200 })]);
+    expect(intakeSoFar(w, testGoal.startDate)).toEqual({ avgKcal: (3200 + 1200 + 0) / 3, days: 3 });
+  });
+
+  it('leaves out days before the goal start', () => {
+    expect(intakeSoFar(week('2026-09-28'), '2026-09-28')).toEqual({ avgKcal: 1200, days: 1 });
+    expect(intakeSoFar(week('2026-09-28'), '2026-10-01')).toBeNull();
   });
 });
 

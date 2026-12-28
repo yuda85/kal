@@ -633,3 +633,16 @@ Owner requests of 2026-12-16. This section overrides §16 (weight screen) where 
   3. Progress bar, reality line: unchanged.
   4. Chart "שבועיים לפי יום": the week before and the chosen week, 14 day slots labeled by day letter, a dotted divider between the weeks. One point per real weigh-in; one line per week through its weigh-ins (the weeks are not joined); the weight above each point of the chosen week only; the week before muted; each week's mean as a dashed line over its own days, with a legend above the chart. The 12-week chart of weekly means and its zoom are removed.
   5. "השקילות השבוע" / "השקילות בשבוע 6.12": the chosen week's days. Report gap and add button unchanged.
+
+## 22. Today as a dashboard (added 2026-12-28)
+
+Owner request of 2026-12-28: Today should answer at a glance how much was eaten, how much is left, how the week is going, and why the target is what it is. This section overrides §15 and §20 where they conflict.
+
+- **Hero:** "נשאר לאכול X מתוך Y", unchanged.
+- **Tiles under it:**
+  - "אכלתי היום": today's intake so far.
+  - "ממוצע ליום השבוע": mean counted intake from Sunday to today, today included (Monday averages Sunday and Monday). Days before the goal start do not count; a finished day without enough food counts as the penalty (`intakeSoFar`, domain).
+  - "גירעון מצטבר השבוע" (or "עודף" when negative), full width: §21's `totalDeficitKcal` for this week, the same number as on the week screen (finished days only, so today joins tomorrow), with how many days it covers, the weight change it predicts and this week's mean-of-weigh-ins change ("צפוי −0.2 ק״ג · במשקל −0.5 ק״ג"), so the logged deficit always sits next to the scale (§14). Before a day of the week has finished: "—" and "יופיע כאן מחר".
+- **Reality line, macro bars, entries:** unchanged.
+- **Target card:** a question and its answer instead of an equation first. Title "למה היעד היום X?"; one sentence ("היום אתה שורף כ-B קל׳. מורידים מזה D כדי לרדת P ק״ג בשבוע. מה שנשאר הוא היעד."), with the kcal constraint's part when it moved the target; "מה מעלה את היעד": steps above the default (what 1,000 more steps add, from `kcalPerStep`) and workouts; today's steps in words. The equation and the burn lines move into a closed "איך זה מחושב" disclosure.
+- **Daily weigh-in prompt:** while today has no weigh-in, the weight sheet opens by itself on Today, with "עוד לא נשקלת היום…" and "לא עכשיו". It waits for celebrations, never opens at or after 22:00 (the check-in asks for the weight then), and "not now" (or closing it) lasts until the app is opened again, like the check-in. The weigh-in chip stays.

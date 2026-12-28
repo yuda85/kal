@@ -3,6 +3,7 @@ import { NOW, seededRepository, type FakeRepository } from '../../../testing/fak
 import { KalState } from '../../core/kal-state';
 import { KalRepository } from '../../core/repository';
 import { CheckInService } from '../checkin/checkin.service';
+import { QuickAddService } from './quick-add.service';
 import { Today } from './today';
 
 async function render(now = NOW, prepare: (repo: FakeRepository) => void = () => undefined) {
@@ -80,5 +81,43 @@ describe('Today', () => {
   it('waits with the check-in while a celebration is open', async () => {
     await render(new Date('2026-09-27T19:30:00Z'), (repo) => (repo.celebrations = { seen: [] }));
     expect(TestBed.inject(CheckInService).open()).toBe(false);
+  });
+
+  it('reads like a dashboard: eaten today, the week average with today, and the week balance', async () => {
+    // NOW is Sunday 09-27: 320 kcal so far; no finished day this week yet
+    const el = await render();
+    expect(el.querySelector('.kpi.eaten')?.textContent).toContain('320');
+    expect(el.querySelector('.kpi.avg')?.textContent).toContain('320');
+    expect(el.querySelector('.kpi.avg')?.textContent).toContain('היום בלבד');
+    expect(el.querySelector('.kpi.balance')?.textContent).toContain('יופיע כאן מחר');
+  });
+
+  it('answers why the target is what it is, with the calculation one tap away', async () => {
+    const el = await render();
+    expect(el.querySelector('app-target-card h2')?.textContent).toContain('למה היעד היום');
+    expect(el.querySelector('app-target-card .raise')?.textContent).toContain('מה מעלה את היעד');
+    expect(el.querySelector('app-target-card details')?.hasAttribute('open')).toBe(false);
+  });
+
+  it('opens the weigh-in prompt while today has no weigh-in, once per app open', async () => {
+    await render(NOW, (repo) => (repo.weighIns = [{ date: '2026-09-25', kg: 85.4 }]));
+    const quickAdd = TestBed.inject(QuickAddService);
+    expect(quickAdd.tab()).toBe('weight');
+    expect(quickAdd.auto()).toBe(true);
+    quickAdd.close();
+    TestBed.tick();
+    expect(quickAdd.tab()).toBeNull();
+    expect(quickAdd.dismissedFor()).toBe('2026-09-27');
+  });
+
+  it('does not prompt for a weigh-in when today is weighed', async () => {
+    await render();
+    expect(TestBed.inject(QuickAddService).tab()).toBeNull();
+  });
+
+  it('leaves the weight to the check-in after 22:00', async () => {
+    await render(new Date('2026-09-27T19:30:00Z'), (repo) => (repo.weighIns = []));
+    expect(TestBed.inject(QuickAddService).tab()).toBeNull();
+    expect(TestBed.inject(CheckInService).open()).toBe(true);
   });
 });

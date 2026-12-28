@@ -102,4 +102,23 @@ describe('QuickAdd', () => {
     expect(TestBed.inject(Toast).message()).toBe('נשמר');
     expect(TestBed.inject(QuickAddService).tab()).toBeNull();
   });
+
+  it('explains itself and offers "not now" when it opened as the daily weigh-in prompt', async () => {
+    const { fixture, el } = await open();
+    const quickAdd = TestBed.inject(QuickAddService);
+    quickAdd.prompt('2026-09-27');
+    await fixture.whenStable();
+    expect(el.querySelector('.prompt')?.textContent).toContain('עוד לא נשקלת היום');
+    el.querySelector<HTMLButtonElement>('button[data-action="later"]')!.click();
+    expect(quickAdd.tab()).toBeNull();
+    expect(quickAdd.dismissedFor()).toBe('2026-09-27');
+  });
+
+  it('opened from a button it is no prompt', async () => {
+    const { fixture, el } = await open();
+    TestBed.inject(QuickAddService).open('weight');
+    await fixture.whenStable();
+    expect(el.querySelector('.prompt')).toBeNull();
+    expect(el.querySelector('button[data-action="later"]')).toBeNull();
+  });
 });

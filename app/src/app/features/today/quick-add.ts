@@ -38,6 +38,9 @@ import { QuickAddService, type QuickAddTab } from './quick-add.service';
           }
         }
         @case ('weight') {
+          @if (quickAdd.auto()) {
+            <p class="prompt">עוד לא נשקלת היום. שקילה כל בוקר נותנת למשקל לשפוט את ההתקדמות, ולא ניחוש.</p>
+          }
           <label>משקל (ק״ג)<input name="kg" type="number" inputmode="decimal" [value]="kg() ?? ''" (input)="kg.set(num($any($event.target).value))" /></label>
         }
       }
@@ -48,6 +51,9 @@ import { QuickAddService, type QuickAddTab } from './quick-add.service';
       <div class="row">
         @if (quickAdd.editing()) {
           <button type="button" class="danger" (click)="remove()">מחיקה</button>
+        }
+        @if (quickAdd.auto()) {
+          <button type="button" data-action="later" (click)="quickAdd.close()">לא עכשיו</button>
         }
         <button type="button" class="primary" (click)="save()">שמירה</button>
       </div>
@@ -63,6 +69,7 @@ import { QuickAddService, type QuickAddTab } from './quick-add.service';
     .link { border: none; background: none; color: var(--primary); padding: 0; justify-self: start; }
     .danger { color: var(--danger); }
     .icon { border: none; background: none; }
+    .prompt { margin: 0; font-size: 14px; }
   `,
 })
 export class QuickAdd {

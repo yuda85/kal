@@ -225,6 +225,15 @@ export function summarizeWeek(input: WeekInput): WeekSummary {
   };
 }
 
+/**
+ * §22: mean counted intake from the range's first day to today, today included (Monday averages Sunday and Monday).
+ * Days before the goal start do not count; a finished day without enough food counts as the penalty, like everywhere else.
+ */
+export function intakeSoFar(range: RangeSummary, goalStart: string): { avgKcal: number; days: number } | null {
+  const days = range.days.filter((d) => d.date >= goalStart);
+  return days.length === 0 ? null : { avgKcal: days.reduce((sum, d) => sum + d.countedKcal, 0) / days.length, days: days.length };
+}
+
 export interface MonthInput extends RangeInput {
   month: string;
 }

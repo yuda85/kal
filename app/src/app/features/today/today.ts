@@ -1,16 +1,16 @@
 import { Component, computed, effect, inject } from '@angular/core';
 import { LucideFlame, LucideMoon, LucidePlus, LucideScale } from '@lucide/angular';
 import { KalState } from '../../core/kal-state';
-import { settingsOf, weekStepsAverage } from '../../domain';
+import { kcalPerStep, localTime, settingsOf, summarizeWeek, weekStepsAverage } from '../../domain';
 import { BulletBar } from '../../shared/bullet-bar';
 import { fmt, warningText } from '../../shared/format';
 import { realityLine } from '../../shared/reality-line';
 import { CelebrationService } from '../celebrations/celebration.service';
-import { shouldPromptCheckIn } from '../checkin/checkin.logic';
+import { CHECKIN_HOUR, shouldPromptCheckIn } from '../checkin/checkin.logic';
 import { CheckInService } from '../checkin/checkin.service';
 import { QuickAddService } from './quick-add.service';
 import { TargetCard } from './target-card';
-import { staleSyncHours, streakChip, targetBreakdown } from './today.logic';
+import { staleSyncHours, streakChip, targetBreakdown, weekTiles } from './today.logic';
 
 @Component({
   selector: 'app-today',
@@ -36,8 +36,39 @@ import { staleSyncHours, streakChip, targetBreakdown } from './today.logic';
           <span class="num" [class.over]="s.remainingKcal < 0">{{ fmt(s.remainingKcal) }}</span>
           <span class="of">מתוך <span class="num">{{ fmt(s.targetKcal) }}</span></span>
         </div>
-        <p class="alert reality" [class]="reality().tone">{{ reality().text }}</p>
       </section>
+
+      <section class="kpis" aria-label="סיכום">
+        <div class="kpi eaten">
+          <span class="l">אכלתי היום</span>
+          <span class="v num">{{ fmt(s.intake.kcal) }}</span>
+          <span class="sub">קל׳ עד עכשיו</span>
+        </div>
+        <div class="kpi avg">
+          <span class="l">ממוצע ליום השבוע</span>
+          @if (tiles().avg; as a) {
+            <span class="v num">{{ fmt(a.kcal) }}</span>
+            <span class="sub">@if (a.days === 1) { היום בלבד } @else { <span class="num">{{ a.days }}</span> ימים, כולל היום }</span>
+          } @else {
+            <span class="v">—</span><span class="sub">היעד עוד לא התחיל</span>
+          }
+        </div>
+        <div class="kpi wide balance">
+          @if (tiles().balance; as d) {
+            <span class="l">{{ d.surplus ? 'עודף מצטבר השבוע' : 'גירעון מצטבר השבוע' }}</span>
+            <span class="v"><span class="num">{{ fmt(d.kcal) }}</span> <span class="unit">קל׳</span></span>
+            <span class="sub">
+              @if (d.days === 1) { יום אחד שהסתיים } @else { <span class="num">{{ d.days }}</span> ימים שהסתיימו }
+              · צפוי <span class="num">{{ d.expected }}</span> ק״ג@if (d.actual) { · במשקל <span class="num">{{ d.actual }}</span> ק״ג}
+            </span>
+          } @else {
+            <span class="l">גירעון מצטבר השבוע</span>
+            <span class="v">—</span>
+            <span class="sub">נספר מימים שהסתיימו, ויופיע כאן מחר</span>
+          }
+        </div>
+      </section>
+      <p class="alert reality" [class]="reality().tone">{{ reality().text }}</p>
 
       @if (staleHours(); as h) {
         <div class="alert warning row">
@@ -98,6 +129,12 @@ import { staleSyncHours, streakChip, targetBreakdown } from './today.logic';
     .chip.streak.pending { border-style: dashed; color: var(--fg-muted); }
     .chip.streak.pending svg { color: var(--fg-muted); }
     .reality { margin-block: 8px 0; }
+    .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-block: 4px 0; }
+    .kpi { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card); }
+    .kpi.wide { grid-column: 1 / -1; }
+    .kpi .l, .kpi .sub { font-size: 12px; color: var(--fg-muted); }
+    .kpi .v { font-size: 20px; font-weight: 500; line-height: 1.3; }
+    .kpi .unit { margin-inline-start: 4px; font-size: 13px; font-weight: 400; color: var(--fg-muted); }
     .steps-avg { margin: 8px 0 0; text-align: center; }
     .entries { list-style: none; margin: 12px 0 0; padding: 0; border-block-start: 1px solid var(--border); }
     .entry { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; width: 100%; border: none;
@@ -127,10 +164,27 @@ export class Today {
     const s = this.summary();
     const profile = this.state.profile();
     const goal = this.state.goal();
-    return s && profile && goal ? targetBreakdown(s, settingsOf(profile).defaultSteps, goal.paceKgPerWeek) : null;
+    return s && profile && goal ? targetBreakdown(s, settingsOf(profile).defaultSteps, goal.paceKgPerWeek, kcalPerStep(s.trendKg, profile.heightCm)) : null;
+  });
+  /** §22: this week's average intake (today included) and its cumulative deficit (finished days, as on the week screen). */
+  protected readonly tiles = computed(() => {
+    const profile = this.state.profile();
+    const goal = this.state.goal();
+    if (!profile || !goal) return { avg: null, balance: null };
+    const today = this.state.today();
+    const week = summarizeWeek({ date: today, today, entries: this.state.entries(), days: this.state.days(), profile, goal, weighIns: this.state.weighIns() });
+    return weekTiles(week, goal.startDate);
   });
 
   constructor() {
+    // §22: the daily weigh-in prompt — the weight sheet opens by itself until today has a weigh-in (before the evening check-in, which asks for it too).
+    effect(() => {
+      const today = this.state.today();
+      if (!this.summary() || this.state.todayWeighIn()) return;
+      if (this.quickAdd.tab() !== null || this.checkin.open() || this.celebrate.due().length > 0) return;
+      if (this.quickAdd.dismissedFor() === today || localTime(this.state.now()) >= CHECKIN_HOUR) return;
+      this.quickAdd.prompt(today);
+    });
     effect(() => {
       const today = this.state.today();
       const day = this.state.todayDay();
